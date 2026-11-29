@@ -99,4 +99,59 @@ describe('processConfigFiles', () => {
 
     expect(processConfigFiles([() => true])).toStrictEqual([]);
   });
+
+  describe('extglob patterns', () => {
+    test.each([
+      ['?(pattern)', '**/*.?(js|ts)'],
+      ['*(pattern)', '**/*.*(js|ts)'],
+      ['+(pattern)', '**/*.+(js|ts)'],
+      ['@(pattern)', '**/*.@(js|ts)'],
+      ['!(pattern)', '**/*.!(js|ts)'],
+    ])('warns about %s extglob pattern', (title, pattern) => {
+      console.log(`Testing extglob pattern: ${title}: {pattern: ${pattern}}`);
+      const reporter = new DefaultReporter();
+
+      const result = processConfigFiles([pattern], reporter);
+
+      expect(result).toStrictEqual([]);
+
+      const reports = reporter.getWarnings();
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toContain('Extglob patterns');
+      expect(reports[0]).toContain(pattern);
+    });
+
+    test('warns about multiple extglob patterns', () => {
+      const reporter = new DefaultReporter();
+
+      const result = processConfigFiles(
+        ['**/*.?(js|ts)', 'src/+(a|b).ts', '*.@(jpg|png)'],
+        reporter
+      );
+
+      expect(result).toStrictEqual([]);
+
+      const reports = reporter.getWarnings();
+      expect(reports).toHaveLength(3);
+      expect(reports[0]).toContain('**/*.?(js|ts)');
+      expect(reports[1]).toContain('src/+(a|b).ts');
+      expect(reports[2]).toContain('*.@(jpg|png)');
+    });
+
+    test('does not warn about regular glob patterns', () => {
+      const reporter = new DefaultReporter();
+
+      const result = processConfigFiles(
+        ['**/*.js', 'src/*.ts', '*.json'],
+        reporter
+      );
+
+      expect(result).toStrictEqual(['**/*.js', 'src/*.ts', '*.json']);
+
+      const extglobWarnings = reporter
+        .getWarnings()
+        .filter((w) => w.includes('Extglob'));
+      expect(extglobWarnings).toHaveLength(0);
+    });
+  });
 });
