@@ -75,4 +75,43 @@ describe('import/consistent-type-specifier-style in @antfu/eslint-config', () =>
       'prefer-top-level',
     ]);
   });
+
+  const fix = async (configs: ESLint.Config[]) => {
+    const composer = { renamePlugins: () => Promise.resolve(configs) };
+    const result = (await fixForJsPlugins(
+      composer as unknown as ESLint.Config
+    )) as ESLint.Config[];
+    return result.map((c) => c.rules?.[rule]);
+  };
+
+  test('maps only configs that use import-lite when both plugins are registered', async () => {
+    expect(
+      await fix([
+        {
+          files: ['**/*.md'],
+          plugins: { import: importPlugin },
+          rules: { [rule]: ['error', 'prefer-top-level'] },
+        },
+        {
+          plugins: { import: importLite },
+          rules: { [rule]: ['error', 'top-level'] },
+        },
+        { rules: { [rule]: ['error', 'inline'] } },
+      ])
+    ).toStrictEqual([
+      ['error', 'prefer-top-level'],
+      ['error', 'prefer-top-level'],
+      ['error', 'inline'],
+    ]);
+  });
+
+  test('maps a rules object shared by two configs once', async () => {
+    const rules: ESLint.Config['rules'] = { [rule]: ['error', 'top-level'] };
+    expect(
+      await fix([{ plugins: { import: importLite }, rules }, { rules }])
+    ).toStrictEqual([
+      ['error', 'prefer-top-level'],
+      ['error', 'prefer-top-level'],
+    ]);
+  });
 });

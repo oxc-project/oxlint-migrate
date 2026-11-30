@@ -15,9 +15,10 @@ const importLiteTypeSpecifierModes: Record<string, string> = {
 
 const isImportLite = (plugin: ESLint.Plugin | undefined): boolean => {
   const rule = plugin?.rules?.['consistent-type-specifier-style'] as
-    | { meta?: { schema?: { enum?: unknown[] }[] } }
+    | { meta?: { schema?: { enum?: unknown }[] } }
     | undefined;
-  return rule?.meta?.schema?.[0]?.enum?.includes('top-level') ?? false;
+  const modes = rule?.meta?.schema?.[0]?.enum;
+  return Array.isArray(modes) && modes.includes('top-level');
 };
 
 const fixImportLiteTypeSpecifierStyle = (
@@ -53,11 +54,22 @@ const fixForAntfuEslintConfig = (config: PossibleConfigs): PossibleConfigs => {
         next: '@next/next',
         style: '@stylistic',
       })
-      .then((configs: ESLint.Config[]) =>
-        configs.some((c) => isImportLite(c.plugins?.import))
-          ? configs.map(fixImportLiteTypeSpecifierStyle)
-          : configs
-      );
+      .then((configs: ESLint.Config[]) => {
+        // A config without its own `import` plugin uses the registered one,
+        // but only when there is no other to choose from.
+        const importPlugins = new Set(
+          configs.map((c) => c.plugins?.import).filter(Boolean)
+        );
+        const fallback =
+          importPlugins.size === 1 ? [...importPlugins][0] : undefined;
+        configs.forEach((c, i) => {
+          if (isImportLite(c.plugins?.import ?? fallback)) {
+            // `extends` can leave several configs sharing one `rules` object, so copy.
+            configs[i] = fixImportLiteTypeSpecifierStyle(c);
+          }
+        });
+        return configs;
+      });
   }
 
   return config;
