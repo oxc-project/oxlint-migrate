@@ -40,7 +40,7 @@
   "dependencies": {
     "commander": "^15.0.0",
     "globals": "^17.0.0",
-    "oxc-parser": "^0.160.0",
+    "oxc-parser": "^0.162.0",
     "tinyglobby": "^0.2.14"
   },
   "devDependencies": {
@@ -84,7 +84,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.0.0",
     "next": "^16.0.0",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.0",
     "tsdown": "^0.23.0",
