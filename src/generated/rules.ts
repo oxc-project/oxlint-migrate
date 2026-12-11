@@ -867,6 +867,7 @@ export const correctnessRules = [
   'typescript/no-dupe-class-members',
   'typescript/no-loss-of-precision',
   'typescript/no-unused-expressions',
+  'typescript/no-unused-private-class-members',
   'typescript/no-unused-vars',
 ];
 

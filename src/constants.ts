@@ -48,7 +48,7 @@ export const eslintRulesToTypescriptEquivalents: Record<string, string> = {
 // Some typescript-eslint rules are re-implemented version of eslint rules.
 // Since oxlint supports these rules under eslint/* and it also supports TS,
 // we should override these to make implementation status up-to-date.
-// remapping in source-code: <https://github.com/oxc-project/oxc/blob/94320ab6f60ef6aaedeb901b04ccb57e953f66bf/crates/oxc_linter/src/utils/mod.rs#L77>
+// remapping in source-code: <https://github.com/oxc-project/oxc/blob/96e3fd652356b342b1a1edd588b93c4c2db14085/crates/oxc_linter/src/utils/mod.rs#L47>
 export const typescriptRulesExtendEslintRules = [
   'class-methods-use-this',
   'default-param-last',
@@ -65,6 +65,7 @@ export const typescriptRulesExtendEslintRules = [
   'no-restricted-imports',
   'no-shadow',
   'no-unused-expressions',
+  'no-unused-private-class-members',
   'no-unused-vars',
   'no-use-before-define',
   'no-useless-constructor',
