@@ -56,7 +56,7 @@
     "@stylistic/eslint-plugin-ts": "^4.4.1",
     "@tanstack/eslint-plugin-query": "^5.91.4",
     "@tanstack/eslint-plugin-router": "^1.161.4",
-    "@types/eslint-config-prettier": "^6.11.3",
+    "@types/eslint-config-prettier": "^10.0.0",
     "@types/node": "^25.0.0",
     "@typescript-eslint/eslint-plugin": "^8.35.0",
     "@typescript-eslint/parser": "^8.35.0",

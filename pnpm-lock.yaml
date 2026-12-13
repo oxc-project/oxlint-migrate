@@ -216,8 +216,8 @@ importers:
         specifier: ^1.161.4
         version: 1.162.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       '@types/eslint-config-prettier':
-        specifier: ^6.11.3
-        version: 6.11.3
+        specifier: ^10.0.0
+        version: 10.1.8(eslint@10.16.0(supports-color@7.2.0))
       '@types/node':
         specifier: ^25.0.0
         version: 25.0.2
@@ -2106,8 +2106,9 @@ packages:
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
 
-  '@types/eslint-config-prettier@6.11.3':
-    resolution: {integrity: sha512-3wXCiM8croUnhg9LdtZUJQwNcQYGWxxdOWDjPe1ykCqJFPVpzAKfs/2dgSoCtAvdPeaponcWPI7mPcGGp9dkKQ==}
+  '@types/eslint-config-prettier@10.1.8':
+    resolution: {integrity: sha512-6A3FBC0qx8eijTpXEoNdrGwWsle9f/N1k58GaH1FblB5EbQxRKdzDsoBDkqbx9MEUNqjUUUjHGpZVscpRR90zQ==}
+    deprecated: This is a stub types definition. eslint-config-prettier provides its own type definitions, so you do not need this installed.
 
   '@types/esrecurse@4.3.1':
     resolution: {integrity: sha512-xJBAbDifo5hpffDBuHl0Y8ywswbiAp/Wi7Y/GtAgSlZyIABppyurxVueOPE8LUQOxdlgi6Zqce7uoEpqNTeiUw==}
@@ -2760,6 +2761,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -6260,7 +6262,11 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
-  '@types/eslint-config-prettier@6.11.3': {}
+  '@types/eslint-config-prettier@10.1.8(eslint@10.16.0(supports-color@7.2.0))':
+    dependencies:
+      eslint-config-prettier: 10.1.9(eslint@10.16.0(supports-color@7.2.0))
+    transitivePeerDependencies:
+      - eslint
 
   '@types/esrecurse@4.3.1': {}
 
