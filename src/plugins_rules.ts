@@ -434,12 +434,16 @@ export const cleanUpUselessOverridesRules = (config: OxlintConfig): void => {
   for (let i = 0; i < config.overrides.length; i++) {
     const current = config.overrides[i];
 
-    // Merge consecutive same-files overrides into prev and splice out current.
+    // Merge consecutive overrides with the same files and excludeFiles into prev
+    // and splice out current.
     // Non-consecutive same-files overrides must NOT be merged — intervening
     // overrides with overlapping file patterns would change precedence.
     if (i > 0) {
       const previous = config.overrides[i - 1];
-      if (isEqualDeep(previous.files, current.files)) {
+      if (
+        isEqualDeep(previous.files, current.files) &&
+        isEqualDeep(previous.excludeFiles, current.excludeFiles)
+      ) {
         mergeOverrideProperties(previous, current);
         config.overrides.splice(i, 1);
         i -= 2; // re-process prev (merge may have changed root-matching)
