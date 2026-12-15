@@ -11,9 +11,15 @@ export const detectSameOverride = (
 
   // only when override has no categories to avoid merging rules which requires a plugin
   // plugins array will be later filled
-  const matchedOverride = config.overrides.find(({ files, categories }) => {
-    return categories === undefined && isEqualDeep(files, override.files);
-  });
+  const matchedOverride = config.overrides.find(
+    ({ files, excludeFiles, categories }) => {
+      return (
+        categories === undefined &&
+        isEqualDeep(files, override.files) &&
+        isEqualDeep(excludeFiles, override.excludeFiles)
+      );
+    }
+  );
 
   if (matchedOverride !== undefined) {
     return [false, matchedOverride];

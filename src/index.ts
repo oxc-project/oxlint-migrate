@@ -10,7 +10,10 @@ import {
   warnAboutLargeRootGlobals,
 } from './env_globals.js';
 import { cleanUpOxlintConfig } from './cleanup.js';
-import { transformIgnorePatterns } from './ignorePatterns.js';
+import {
+  transformIgnorePatterns,
+  transformOverrideIgnores,
+} from './ignorePatterns.js';
 import {
   detectNeededRulesPlugins,
   transformRuleEntry,
@@ -116,8 +119,14 @@ const buildConfig = (
         continue;
       }
 
+      const excludeFiles = transformOverrideIgnores(
+        config.ignores,
+        options?.reporter
+      );
+
       targetConfig = {
         files: validFiles,
+        ...(excludeFiles === undefined ? {} : { excludeFiles }),
       };
       const [push, result] = detectSameOverride(oxlintConfig, targetConfig);
 
