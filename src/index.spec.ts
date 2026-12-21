@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { defineConfig } from 'eslint/config';
 import main from './index.js';
 import globals from 'globals';
 
@@ -447,5 +448,26 @@ describe('main', () => {
       ],
       plugins: [],
     });
+  });
+
+  test('keeps extended rules for intersecting file globs', async () => {
+    const result = await main(
+      defineConfig([
+        { rules: { 'no-undef': 'error' } },
+        {
+          files: ['**/*.{ts,tsx}'],
+          extends: [{ files: ['**/*.ts'], rules: { 'no-undef': 'off' } }],
+        },
+      ]),
+      undefined,
+      { withNursery: true }
+    );
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['**/*.ts'],
+        rules: { 'no-undef': 'off' },
+      },
+    ]);
   });
 });
