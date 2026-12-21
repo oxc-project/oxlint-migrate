@@ -220,6 +220,191 @@ describe('main', () => {
     });
   });
 
+  describe('rule option migration', () => {
+    test('omits unlimited maxDepth when re-enabling import-x/no-cycle and preserves a finite override', async () => {
+      const result = await main([
+        {
+          rules: {
+            'import-x/no-cycle': [
+              'off',
+              {
+                ignoreExternal: true,
+                maxDepth: '∞',
+                allowUnsafeDynamicCyclicDependency: true,
+              },
+            ],
+          },
+        },
+        { rules: { 'import-x/no-cycle': 'warn' } },
+        {
+          files: ['limited.js'],
+          rules: { 'import-x/no-cycle': ['error', { maxDepth: 2 }] },
+        },
+      ]);
+
+      expect(result.rules?.['import/no-cycle']).toStrictEqual([
+        'warn',
+        { ignoreExternal: true, allowUnsafeDynamicCyclicDependency: true },
+      ]);
+      expect(result.overrides?.[0]?.rules?.['import/no-cycle']).toStrictEqual([
+        'error',
+        { maxDepth: 2 },
+      ]);
+    });
+
+    test('writes max for @typescript-eslint/max-params and preserves a numeric override', async () => {
+      const result = await main([
+        {
+          rules: {
+            '@typescript-eslint/max-params': ['error', { max: 7, maximum: 4 }],
+          },
+        },
+        { files: ['limited.js'], rules: { 'max-params': ['warn', 3] } },
+      ]);
+
+      expect(result.rules?.['max-params']).toStrictEqual(['error', { max: 4 }]);
+      expect(result.overrides?.[0]?.rules?.['max-params']).toStrictEqual([
+        'warn',
+        3,
+      ]);
+    });
+
+    test('converts options and removes a root-matching override rule', async () => {
+      const shared = ['error', { enforceForLogicalOperands: true }] satisfies [
+        'error',
+        object,
+      ];
+      const result = await main([
+        {
+          rules: { 'no-extra-boolean-cast': shared },
+        },
+        {
+          files: ['src/*.ts'],
+          rules: {
+            'import-x/no-duplicates': [
+              'warn',
+              { 'prefer-inline': false, considerQueryString: true },
+            ],
+            'no-extra-boolean-cast': shared,
+          },
+        },
+        {
+          files: ['test/*.ts'],
+          rules: {
+            'no-extra-boolean-cast': [
+              'off',
+              { enforceForLogicalOperands: false },
+            ],
+          },
+        },
+      ]);
+
+      expect(result.rules).toStrictEqual({
+        'no-extra-boolean-cast': [
+          'error',
+          { enforceForInnerExpressions: true },
+        ],
+      });
+      expect(result.overrides?.map(({ rules }) => rules)).toStrictEqual([
+        {
+          'import/no-duplicates': [
+            'warn',
+            { preferInline: false, considerQueryString: true },
+          ],
+        },
+        {
+          'no-extra-boolean-cast': [
+            'off',
+            { enforceForInnerExpressions: false },
+          ],
+        },
+      ]);
+      const entry = result.overrides?.[0]?.rules?.['import/no-duplicates'];
+      expect(Object.keys((entry as unknown[])[1] as object)).toEqual([
+        'preferInline',
+        'considerQueryString',
+      ]);
+    });
+
+    test('writes constructor values in the allow list for @typescript-eslint/no-empty-function', async () => {
+      const result = await main({
+        rules: {
+          '@typescript-eslint/no-empty-function': [
+            'error',
+            {
+              allow: [
+                'private-constructors',
+                'functions',
+                'protected-constructors',
+              ],
+            },
+          ],
+        },
+      });
+
+      expect(result.rules?.['no-empty-function']).toStrictEqual([
+        'error',
+        {
+          allow: ['privateConstructors', 'functions', 'protectedConstructors'],
+        },
+      ]);
+    });
+
+    test('keeps ordered overlapping overrides stable across repeated merges', async () => {
+      const configs = [
+        { files: ['*.ts'], plugins: { typescript: {} } },
+        {
+          files: ['*.ts', 'one.ts'],
+          rules: {
+            'no-unused-expressions': 'off',
+            'typescript/no-unused-expressions': 'error',
+            complexity: ['error', { maximum: 1 }],
+          },
+        },
+        {
+          files: ['one.ts'],
+          rules: {
+            'typescript/no-unused-expressions': 'error',
+            'no-unused-expressions': 'off',
+            complexity: ['error', { maximum: 1 }],
+          },
+        },
+      ] satisfies Parameters<typeof main>[0];
+      const first = await main(
+        structuredClone(configs),
+        { plugins: [], categories: { correctness: 'off' } },
+        { merge: true }
+      );
+      const second = await main(configs, structuredClone(first), {
+        merge: true,
+      });
+
+      expect(first.overrides?.map(({ files }) => files)).toStrictEqual([
+        ['*.ts', 'one.ts'],
+      ]);
+      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    });
+
+    test('keeps legacy zero limits from an existing Oxlint config', async () => {
+      const seed = JSON.parse(`{
+        "categories": { "correctness": "off" },
+        "rules": {
+          "complexity": ["error", { "maximum": 0 }],
+          "max-params": ["error", { "maximum": 0 }]
+        }
+      }`);
+      const result = await main({ rules: { 'no-console': 'warn' } }, seed, {
+        merge: true,
+      });
+
+      expect(result.rules).toStrictEqual({
+        complexity: ['error', { maximum: 0 }],
+        'max-params': ['error', { maximum: 0 }],
+        'no-console': 'warn',
+      });
+    });
+  });
+
   test('globals', async () => {
     const result = await main([
       {

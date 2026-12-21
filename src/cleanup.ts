@@ -11,6 +11,7 @@ import {
   cleanUpRulesWhichAreCoveredByCategory,
   cleanUpUselessOverridesPlugins,
   cleanUpUselessOverridesRules,
+  convertRuleOptions,
   replaceCanonicalPluginPrefixes,
   replaceTypescriptAliasRules,
 } from './plugins_rules.js';
@@ -135,6 +136,7 @@ export const cleanUpOxlintConfig = (config: OxlintConfigOrOverride): void => {
   }
 
   if (!('files' in config)) {
+    convertRuleOptions(config);
     cleanUpUselessOverridesEntries(config);
     cleanUpDisabledRootRules(config);
     // Run after cleanUpDisabledRootRules so that "off" rules have been
