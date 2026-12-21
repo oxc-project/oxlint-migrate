@@ -3890,7 +3890,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
         ],
         "rules": {
           "no-alert": "off",
-          "no-console": "off",
           "no-labels": "off",
           "no-lone-blocks": "off",
           "no-redeclare": "off",
@@ -3913,17 +3912,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "typescript",
         ],
         "rules": {
-          "no-console": "off",
           "typescript/explicit-function-return-type": "off",
-        },
-      },
-      {
-        "files": [
-          "**/cli/**/*.?([cm])[jt]s?(x)",
-          "**/cli.?([cm])[jt]s?(x)",
-        ],
-        "rules": {
-          "no-console": "off",
         },
       },
       {
@@ -3947,7 +3936,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "typescript",
         ],
         "rules": {
-          "no-console": "off",
           "typescript/explicit-function-return-type": "off",
         },
       },
@@ -4003,25 +3991,18 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
         "error",
         "always",
       ],
-      "no-console": [
-        "error",
-        {
-          "allow": [
-            "warn",
-            "error",
-          ],
-        },
-      ],
       "no-empty": [
         "error",
         {
           "allowEmptyCatch": true,
         },
       ],
+      "no-empty-character-class": "off",
       "no-extend-native": "error",
       "no-extra-bind": "error",
       "no-fallthrough": "error",
       "no-implied-eval": "error",
+      "no-invalid-regexp": "off",
       "no-labels": [
         "error",
         {
@@ -4120,6 +4101,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "variables": true,
         },
       ],
+      "no-useless-backreference": "off",
       "no-useless-computed-key": "error",
       "no-useless-constructor": "error",
       "no-useless-return": "error",
@@ -4219,7 +4201,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "@stylistic/arrow-spacing",
       "@stylistic/block-spacing",
       "@stylistic/brace-style",
-      "@stylistic/comma-dangle",
       "@stylistic/comma-spacing",
       "@stylistic/comma-style",
       "@stylistic/computed-property-spacing",
@@ -4384,7 +4365,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "no-restricted-syntax",
       "node/no-deprecated-api",
       "node/prefer-global/buffer",
-      "node/prefer-global/process",
       "node/process-exit-as-throw",
       "jsdoc/check-param-names",
       "jsdoc/check-types",
@@ -4405,6 +4385,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "vue/order-in-components",
       "vue/component-options-name-casing",
       "vue/no-irregular-whitespace",
+      "node/prefer-global/process",
     ],
     "nursery": [
       "no-undef",

@@ -121,7 +121,7 @@ const equivalentRuleNames = (rule: string): string[] => {
 const removePreviousOverrideRule = (
   rule: string,
   eslintConfig: ESLint.Config,
-  overrides?: OxlintConfigOverride[]
+  overrides?: (OxlintConfigOverride | ESLint.Config)[]
 ): void => {
   if (eslintConfig.files === undefined && overrides) {
     const names = equivalentRuleNames(rule);
@@ -199,6 +199,52 @@ const mergeRuleConfig = (
   // - Both are simple severity values
   // - Existing config is simple (no options to preserve)
   return newConfig;
+};
+
+/** Apply ESLint's rule order first, because `--merge` keeps the first value it finds for a built-in rule. */
+export const mergeRootRules = (
+  configs: ESLint.Config[],
+  options: Options
+): ESLint.Config[] => {
+  const overrides: ESLint.Config[] = [];
+  // For each rule, the rules of the last root config that sets it.
+  const owners: Record<string, ESLint.RulesRecord> = {};
+  // For each rule, its last value with options. ESLint keeps them until a config sets new ones, even if the rule is off in between.
+  const withOptions: ESLint.RulesRecord = {};
+  const result = configs.map((config) => {
+    if (!config.rules || config.name?.startsWith('oxlint/')) return config;
+    const rules = { ...config.rules } as ESLint.RulesRecord;
+    const copy = { ...config, rules };
+    if (config.files !== undefined) {
+      overrides.push(copy);
+      return copy;
+    }
+    for (const [rule, value] of Object.entries(rules)) {
+      removePreviousOverrideRule(rule, config, overrides);
+      delete owners[rule]?.[rule];
+      owners[rule] = rules;
+      rules[rule] = mergeRuleConfig(
+        withOptions[rule],
+        normalizeSeverityValue(value)
+      ) as ESLint.RuleConfig;
+      if (Array.isArray(value) && value.length > 1) withOptions[rule] = value;
+    }
+    return copy;
+  });
+
+  // Two ESLint rules can become one Oxlint rule, which must stay on if either is on.
+  for (const rule of Object.keys(owners)) {
+    const alias = typescriptRulesExtendEslintRules.includes(rule)
+      ? `@typescript-eslint/${rule}`
+      : options.typeAware && eslintRulesToTypescriptEquivalents[rule];
+    if (!alias || !owners[alias]) continue;
+    const off = isOffValue(owners[rule][rule]);
+    if (off !== isOffValue(owners[alias][alias])) {
+      const inactive = off ? rule : alias;
+      delete owners[inactive][inactive];
+    }
+  }
+  return result;
 };
 
 export const transformRuleEntry = (

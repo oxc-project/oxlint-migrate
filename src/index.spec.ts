@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import main from './index.js';
+import type { ESLint } from './types.js';
 import globals from 'globals';
 
 describe('main', () => {
@@ -53,6 +54,143 @@ describe('main', () => {
         'no-unused-vars': 'error',
       },
     });
+  });
+
+  const unusedVarsOptions = { argsIgnorePattern: '^_' };
+
+  test.each([
+    ['uses a later off', ['error', 'off'], 'off'],
+    ['uses a later error', [0, 2], 'error'],
+    [
+      'keeps options with a severity-only array',
+      [['warn', unusedVarsOptions], [2]],
+      ['error', unusedVarsOptions],
+    ],
+    [
+      'keeps options when a rule is turned back on',
+      [['warn', unusedVarsOptions], 'off', 'error'],
+      ['error', unusedVarsOptions],
+    ],
+    [
+      'keeps options that come with off',
+      [['off', unusedVarsOptions], 'error'],
+      ['error', unusedVarsOptions],
+    ],
+  ] satisfies [string, ESLint.RuleConfig[], ESLint.RuleConfig][])(
+    'merge root rules %s',
+    async (_, values, expected) => {
+      const result = await main(
+        values.map((value) => ({ rules: { 'no-unused-vars': value } })),
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.rules?.['no-unused-vars']).toEqual(expected);
+    }
+  );
+
+  test.each([
+    ['no-unused-vars', '@typescript-eslint/no-unused-vars', 'no-unused-vars'],
+    [
+      'dot-notation',
+      '@typescript-eslint/dot-notation',
+      'typescript/dot-notation',
+    ],
+    [
+      '@typescript-eslint/dot-notation',
+      'dot-notation',
+      'typescript/dot-notation',
+    ],
+  ])(
+    'merge root rules keeps %s on when %s is off',
+    async (active, inactive, outputRule) => {
+      const result = await main(
+        [{ rules: { [inactive]: 'off' } }, { rules: { [active]: 'error' } }],
+        undefined,
+        { merge: true, typeAware: true }
+      );
+
+      expect(result.rules?.[outputRule]).toBe('error');
+    }
+  );
+
+  test('merge root rules keeps the plugin of each rule', async () => {
+    const result = await main(
+      [
+        {
+          ignores: ['src/**'],
+          plugins: { check: { meta: { name: 'eslint-plugin-mocha' } } },
+          rules: { 'check/max-top-level-suites': 'error' },
+        },
+        {
+          files: ['src/**/*.js'],
+          plugins: { check: { meta: { name: 'eslint-plugin-regexp' } } },
+          rules: { 'check/no-lazy-ends': 'error' },
+        },
+      ],
+      undefined,
+      { merge: true, jsPlugins: true }
+    );
+
+    expect(result.rules).toEqual({ 'mocha/max-top-level-suites': 'error' });
+  });
+
+  test('merge root rules preserves an existing Oxlint value', async () => {
+    const result = await main(
+      [
+        { rules: { '@typescript-eslint/no-unused-vars': 'off' } },
+        { rules: { 'no-unused-vars': 'error' } },
+      ],
+      { rules: { 'no-unused-vars': ['warn', unusedVarsOptions] } },
+      { merge: true }
+    );
+
+    expect(result.rules?.['no-unused-vars']).toEqual([
+      'warn',
+      unusedVarsOptions,
+    ]);
+  });
+
+  test('merge root rules removes a rule from earlier files', async () => {
+    const scoped: ESLint.Config = {
+      files: ['**/*.ts'],
+      rules: { 'prefer-const': 'error' },
+    };
+    const result = await main(
+      [scoped, { rules: { 'prefer-const': 'off' } }],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.overrides).toBeUndefined();
+    expect(scoped.rules).toEqual({ 'prefer-const': 'error' });
+  });
+
+  test('merge root rules removes both names of an earlier files rule', async () => {
+    const result = await main(
+      [
+        {
+          files: ['**/*.ts'],
+          rules: {
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': 'error',
+          },
+        },
+        {
+          rules: {
+            '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
+          },
+        },
+      ],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.overrides).toBeUndefined();
+    expect(result.rules?.['no-unused-vars']).toEqual([
+      'error',
+      unusedVarsOptions,
+    ]);
   });
 
   test('2 basic configs', async () => {

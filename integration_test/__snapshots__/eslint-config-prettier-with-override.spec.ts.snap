@@ -115,7 +115,6 @@ exports[`eslint-config-prettier-with-override merge > eslint-config-prettier-wit
   },
   "skipped": {
     "js-plugins": [
-      "@babel/object-curly-spacing",
       "@babel/no-invalid-this",
     ],
     "not-implemented": [],

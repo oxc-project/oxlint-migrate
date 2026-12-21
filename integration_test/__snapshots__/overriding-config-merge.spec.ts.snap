@@ -87,9 +87,7 @@ exports[`overriding-config-merge merge > overriding-config-merge--merge 1`] = `
     "plugins": [],
   },
   "skipped": {
-    "js-plugins": [
-      "regexp/no-lazy-ends",
-    ],
+    "js-plugins": [],
     "not-implemented": [],
     "nursery": [],
     "type-aware": [],
