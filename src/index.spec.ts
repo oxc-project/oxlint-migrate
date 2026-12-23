@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import main from './index.js';
 import type { ESLint } from './types.js';
+import { DefaultReporter } from './reporter.js';
 import globals from 'globals';
 
 describe('main', () => {
@@ -358,6 +359,175 @@ describe('main', () => {
     });
   });
 
+  describe('rule option migration', () => {
+    test('omits unlimited maxDepth when re-enabling import-x/no-cycle and preserves a finite override', async () => {
+      const result = await main([
+        {
+          rules: {
+            'import-x/no-cycle': [
+              'off',
+              {
+                ignoreExternal: true,
+                maxDepth: '∞',
+                allowUnsafeDynamicCyclicDependency: true,
+              },
+            ],
+          },
+        },
+        { rules: { 'import-x/no-cycle': 'warn' } },
+        {
+          files: ['limited.js'],
+          rules: { 'import-x/no-cycle': ['error', { maxDepth: 2 }] },
+        },
+      ]);
+
+      expect(result.rules?.['import/no-cycle']).toStrictEqual([
+        'warn',
+        { ignoreExternal: true, allowUnsafeDynamicCyclicDependency: true },
+      ]);
+      expect(result.overrides?.[0]?.rules?.['import/no-cycle']).toStrictEqual([
+        'error',
+        { maxDepth: 2 },
+      ]);
+    });
+
+    test('converts limit options with ESLint precedence and preserves a numeric override', async () => {
+      const result = await main([
+        {
+          rules: {
+            '@typescript-eslint/max-params': ['error', { max: 7, maximum: 4 }],
+            complexity: ['warn', { max: 7, maximum: 0 }],
+          },
+        },
+        {
+          files: ['limited.js'],
+          rules: {
+            'max-params': ['warn', 3],
+            complexity: ['warn', { max: 1, maximum: undefined }],
+          },
+        },
+      ]);
+
+      expect(result.rules?.['max-params']).toStrictEqual(['error', { max: 4 }]);
+      expect(result.rules?.complexity).toStrictEqual(['warn', { max: 7 }]);
+      expect(result.overrides?.[0]?.rules?.complexity).toStrictEqual([
+        'warn',
+        { max: 1 },
+      ]);
+      expect(result.overrides?.[0]?.rules?.['max-params']).toStrictEqual([
+        'warn',
+        3,
+      ]);
+    });
+
+    test('converts options and removes a root-matching override rule', async () => {
+      const shared = ['error', { enforceForLogicalOperands: true }] satisfies [
+        'error',
+        object,
+      ];
+      const result = await main([
+        {
+          rules: { 'no-extra-boolean-cast': shared },
+        },
+        {
+          files: ['src/*.ts'],
+          rules: {
+            'import-x/no-duplicates': [
+              'warn',
+              { 'prefer-inline': false, considerQueryString: true },
+            ],
+            'no-extra-boolean-cast': shared,
+          },
+        },
+        {
+          files: ['test/*.ts'],
+          rules: {
+            'no-extra-boolean-cast': [
+              'off',
+              { enforceForLogicalOperands: false },
+            ],
+          },
+        },
+      ]);
+
+      expect(result.rules).toStrictEqual({
+        'no-extra-boolean-cast': [
+          'error',
+          { enforceForInnerExpressions: true },
+        ],
+      });
+      expect(result.overrides?.map(({ rules }) => rules)).toStrictEqual([
+        {
+          'import/no-duplicates': [
+            'warn',
+            { preferInline: false, considerQueryString: true },
+          ],
+        },
+        {
+          'no-extra-boolean-cast': [
+            'off',
+            { enforceForInnerExpressions: false },
+          ],
+        },
+      ]);
+      const entry = result.overrides?.[0]?.rules?.['import/no-duplicates'];
+      expect(Object.keys((entry as unknown[])[1] as object)).toEqual([
+        'preferInline',
+        'considerQueryString',
+      ]);
+    });
+
+    test('writes constructor values in the allow list for @typescript-eslint/no-empty-function', async () => {
+      const result = await main({
+        rules: {
+          '@typescript-eslint/no-empty-function': [
+            'error',
+            {
+              allow: [
+                'private-constructors',
+                'functions',
+                'protected-constructors',
+              ],
+            },
+          ],
+        },
+      });
+
+      expect(result.rules?.['no-empty-function']).toStrictEqual([
+        'error',
+        {
+          allow: ['privateConstructors', 'functions', 'protectedConstructors'],
+        },
+      ]);
+    });
+
+    test('converts a renamed ESLint plugin rule during merge and preserves existing Oxlint options', async () => {
+      const seed = JSON.parse(
+        '{"rules":{"import/no-duplicates":["warn",{"prefer-inline":false}]}}'
+      );
+      const result = await main(
+        {
+          plugins: {
+            imp: { meta: { name: 'eslint-plugin-import-x' } },
+            '@typescript-eslint': { meta: { name: '@acme/eslint-plugin' } },
+          },
+          rules: {
+            'imp/no-cycle': ['error', { maxDepth: '∞' }],
+            '@typescript-eslint/max-params': ['error', { maximum: 4 }],
+          },
+        },
+        seed,
+        { jsPlugins: true, merge: true }
+      );
+
+      expect(result.rules).toStrictEqual({
+        'import/no-duplicates': ['warn', { 'prefer-inline': false }],
+        'import/no-cycle': ['error', {}],
+        'max-params': ['error', { max: 4 }],
+      });
+    });
+  });
+
   test('globals', async () => {
     const result = await main([
       {
@@ -585,5 +755,122 @@ describe('main', () => {
       ],
       plugins: [],
     });
+  });
+
+  test('override ignores become excludeFiles', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**', 'src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**', 'src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+  });
+
+  test('keeps same-files overrides with different ignores apart', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**'],
+        rules: {
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**'],
+        rules: {
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+  });
+
+  test('still merges same-files overrides with the same ignores', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**'],
+        rules: {
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**'],
+        rules: {
+          'no-console': 'error',
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+  });
+
+  test('skips override ignores with negated patterns and warns', async () => {
+    const reporter = new DefaultReporter();
+    const result = await main(
+      [
+        {
+          files: ['src/**/*.ts'],
+          ignores: ['src/ui/**', '!src/ui/keep.ts'],
+          rules: {
+            'no-console': 'error',
+          },
+        },
+      ],
+      undefined,
+      { reporter }
+    );
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+    expect(reporter.getWarnings()).toStrictEqual([
+      'negated patterns in an override ignore list are not supported: ["src/ui/**","!src/ui/keep.ts"]',
+    ]);
   });
 });

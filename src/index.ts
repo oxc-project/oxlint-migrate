@@ -10,7 +10,10 @@ import {
   warnAboutLargeRootGlobals,
 } from './env_globals.js';
 import { cleanUpOxlintConfig } from './cleanup.js';
-import { transformIgnorePatterns } from './ignorePatterns.js';
+import {
+  transformIgnorePatterns,
+  transformOverrideIgnores,
+} from './ignorePatterns.js';
 import {
   detectNeededRulesPlugins,
   mergeRootRules,
@@ -121,6 +124,8 @@ const buildConfig = (
       targetConfig = {
         files: validFiles,
       };
+      // `detectSameOverride` compares `excludeFiles`, so set it first
+      transformOverrideIgnores(config, targetConfig, options);
       const [push, result] = detectSameOverride(oxlintConfig, targetConfig);
 
       if (push) {
@@ -128,7 +133,6 @@ const buildConfig = (
       }
     }
 
-    transformIgnorePatterns(config, targetConfig, options);
     transformRuleEntry(
       config,
       targetConfig,
@@ -139,8 +143,9 @@ const buildConfig = (
     );
     transformEnvAndGlobals(config, targetConfig, options);
 
-    // Transform settings only for base config (oxlint doesn't support settings in overrides)
+    // Transform ignore patterns and settings only for base config (oxlint doesn't support settings in overrides)
     if (config.files === undefined) {
+      transformIgnorePatterns(config, oxlintConfig);
       transformSettings(config, oxlintConfig, options);
     } else {
       // Warn if settings are found in override configs

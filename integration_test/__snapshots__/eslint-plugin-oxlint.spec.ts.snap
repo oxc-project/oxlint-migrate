@@ -49,6 +49,7 @@ exports[`eslint-plugin-oxlint > eslint-plugin-oxlint 1`] = `
     "plugins": [
       "unicorn",
       "typescript",
+      "vitest",
     ],
     "rules": {
       "constructor-super": "error",
@@ -534,6 +535,7 @@ exports[`eslint-plugin-oxlint --js-plugins > eslint-plugin-oxlint--js-plugins 1`
     "plugins": [
       "unicorn",
       "typescript",
+      "vitest",
     ],
     "rules": {
       "constructor-super": "error",
@@ -1019,6 +1021,7 @@ exports[`eslint-plugin-oxlint --type-aware > eslint-plugin-oxlint--type-aware 1`
     "plugins": [
       "unicorn",
       "typescript",
+      "vitest",
     ],
     "rules": {
       "constructor-super": "error",
@@ -1505,6 +1508,7 @@ exports[`eslint-plugin-oxlint merge > eslint-plugin-oxlint--merge 1`] = `
     "plugins": [
       "unicorn",
       "typescript",
+      "vitest",
     ],
     "rules": {
       "no-array-constructor": "error",

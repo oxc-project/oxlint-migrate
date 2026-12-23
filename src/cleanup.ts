@@ -76,8 +76,9 @@ const cleanUpUselessOverridesEntries = (config: OxlintConfig): void => {
   }
 
   for (const [overrideIndex, override] of config.overrides.entries()) {
-    // If there's only one key left, it can be deleted. An override needs files+plugins or files+rules to make sense.
-    if (Object.keys(override).length === 1) {
+    // An override needs files+plugins or files+rules to make sense: with only files and excludeFiles left, it can be deleted.
+    const { files: _files, excludeFiles: _excludeFiles, ...rest } = override;
+    if (Object.keys(rest).length === 0) {
       delete config.overrides[overrideIndex];
     }
   }
