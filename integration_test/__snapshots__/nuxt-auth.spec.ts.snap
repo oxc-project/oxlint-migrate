@@ -132,56 +132,11 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "node",
-          "jsdoc",
-          "unicorn",
-        ],
-        "rules": {
-          "jsdoc/check-access": "warn",
-          "jsdoc/check-property-names": "warn",
-          "jsdoc/empty-tags": "warn",
-          "jsdoc/implements-on-classes": "warn",
-          "jsdoc/no-defaults": "warn",
-          "jsdoc/require-param-name": "warn",
-          "jsdoc/require-property": "warn",
-          "jsdoc/require-property-description": "warn",
-          "jsdoc/require-property-name": "warn",
-          "jsdoc/require-returns-description": "warn",
-          "node/handle-callback-err": [
-            "error",
-            "^(err|error)$",
-          ],
-          "node/no-exports-assign": "error",
-          "node/no-new-require": "error",
-          "node/no-path-concat": "error",
-          "unicorn/consistent-empty-array-spread": "error",
-          "unicorn/error-message": "error",
-          "unicorn/escape-case": "error",
-          "unicorn/new-for-builtins": "error",
-          "unicorn/no-instanceof-builtins": "error",
-          "unicorn/no-new-array": "error",
-          "unicorn/no-new-buffer": "error",
-          "unicorn/number-literal-case": "error",
-          "unicorn/prefer-dom-node-text-content": "error",
-          "unicorn/prefer-includes": "error",
-          "unicorn/prefer-node-protocol": "error",
-          "unicorn/prefer-number-properties": "error",
-          "unicorn/prefer-string-starts-ends-with": "error",
-          "unicorn/prefer-type-error": "error",
-          "unicorn/throw-new-error": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
           "**/*.vue",
         ],
         "plugins": [
           "typescript",
+          "vue",
         ],
         "rules": {
           "constructor-super": "off",
@@ -247,6 +202,7 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
               "prefer": "type-imports",
             },
           ],
+          "typescript/explicit-function-return-type": "off",
           "typescript/method-signature-style": [
             "error",
             "property",
@@ -280,46 +236,6 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
           "typescript/prefer-namespace-keyword": "error",
           "typescript/triple-slash-reference": "off",
           "typescript/unified-signatures": "off",
-        },
-      },
-      {
-        "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "vitest",
-          "typescript",
-        ],
-        "rules": {
-          "no-unused-expressions": "off",
-          "typescript/explicit-function-return-type": "off",
-          "vitest/consistent-test-it": [
-            "error",
-            {
-              "fn": "it",
-              "withinDescribe": "it",
-            },
-          ],
-          "vitest/no-identical-title": "error",
-          "vitest/no-import-node-test": "error",
-          "vitest/prefer-hooks-in-order": "error",
-          "vitest/prefer-lowercase-title": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.vue",
-        ],
-        "plugins": [
-          "vue",
-          "typescript",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
           "vue/component-definition-name-casing": "warn",
           "vue/no-arrow-functions-in-watch": "error",
           "vue/no-async-in-computed-properties": "error",
@@ -363,7 +279,6 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
           "**/*.md/**/*.vue",
         ],
         "plugins": [
@@ -387,17 +302,6 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "typescript",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
-        },
-      },
-      {
-        "files": [
           "**/*.js",
           "**/*.cjs",
         ],
@@ -406,18 +310,6 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
         ],
         "rules": {
           "typescript/no-require-imports": "off",
-        },
-      },
-      {
-        "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "typescript",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
         },
       },
     ],
@@ -877,18 +769,6 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
     ],
     "not-implemented": [
       "no-restricted-syntax",
-      "node/no-deprecated-api",
-      "node/prefer-global/buffer",
-      "node/prefer-global/process",
-      "node/process-exit-as-throw",
-      "jsdoc/check-param-names",
-      "jsdoc/check-types",
-      "jsdoc/no-multi-asterisks",
-      "jsdoc/require-returns-check",
-      "jsdoc/require-yields-check",
-      "jsdoc/check-alignment",
-      "jsdoc/multiline-blocks",
-      "vitest/no-only-tests",
       "vue/jsx-uses-vars",
       "vue/no-deprecated-dollar-listeners-api",
       "vue/no-deprecated-dollar-scopedslots-api",
@@ -900,6 +780,7 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       "vue/order-in-components",
       "vue/component-options-name-casing",
       "vue/no-irregular-whitespace",
+      "node/prefer-global/process",
     ],
     "nursery": [
       "no-undef",
@@ -1024,9 +905,26 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
     "ESLint import-sorting rules like \`sort-imports\` were not migrated because they conflict with Oxfmt's import sorting.
 Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-plugin-perfectionist/sort-imports\`, is disabled by default, and will need to be enabled.
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
+    "Extglob patterns are not supported: "**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.?([cm])jsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])tsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])ts".",
+    "Extglob patterns are not supported: "**/__tests__/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.spec.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.test.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.bench.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.benchmark.?([cm])[jt]s?(x)".",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
     "ignore list inside overrides is not supported",
+    "Extglob patterns are not supported: "**/*.md/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/scripts/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/bin.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.d.?([cm])ts".",
+    "Extglob patterns are not supported: "**/*.config.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.config.*.?([cm])[jt]s?(x)".",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
@@ -1174,58 +1072,17 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "node",
-          "jsdoc",
-          "unicorn",
-        ],
-        "rules": {
-          "jsdoc/check-access": "warn",
-          "jsdoc/check-property-names": "warn",
-          "jsdoc/empty-tags": "warn",
-          "jsdoc/implements-on-classes": "warn",
-          "jsdoc/no-defaults": "warn",
-          "jsdoc/require-param-name": "warn",
-          "jsdoc/require-property": "warn",
-          "jsdoc/require-property-description": "warn",
-          "jsdoc/require-property-name": "warn",
-          "jsdoc/require-returns-description": "warn",
-          "node/handle-callback-err": [
-            "error",
-            "^(err|error)$",
-          ],
-          "node/no-exports-assign": "error",
-          "node/no-new-require": "error",
-          "node/no-path-concat": "error",
-          "unicorn/consistent-empty-array-spread": "error",
-          "unicorn/error-message": "error",
-          "unicorn/escape-case": "error",
-          "unicorn/new-for-builtins": "error",
-          "unicorn/no-instanceof-builtins": "error",
-          "unicorn/no-new-array": "error",
-          "unicorn/no-new-buffer": "error",
-          "unicorn/number-literal-case": "error",
-          "unicorn/prefer-dom-node-text-content": "error",
-          "unicorn/prefer-includes": "error",
-          "unicorn/prefer-node-protocol": "error",
-          "unicorn/prefer-number-properties": "error",
-          "unicorn/prefer-string-starts-ends-with": "error",
-          "unicorn/prefer-type-error": "error",
-          "unicorn/throw-new-error": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
           "**/*.vue",
+        ],
+        "jsPlugins": [
+          "eslint-plugin-antfu",
         ],
         "plugins": [
           "typescript",
+          "vue",
         ],
         "rules": {
+          "antfu/no-top-level-await": "off",
           "constructor-super": "off",
           "getter-return": "off",
           "no-class-assign": "off",
@@ -1289,6 +1146,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
               "prefer": "type-imports",
             },
           ],
+          "typescript/explicit-function-return-type": "off",
           "typescript/method-signature-style": [
             "error",
             "property",
@@ -1322,56 +1180,6 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
           "typescript/prefer-namespace-keyword": "error",
           "typescript/triple-slash-reference": "off",
           "typescript/unified-signatures": "off",
-        },
-      },
-      {
-        "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
-        ],
-        "jsPlugins": [
-          "eslint-plugin-antfu",
-          "@e18e/eslint-plugin",
-        ],
-        "plugins": [
-          "vitest",
-          "typescript",
-        ],
-        "rules": {
-          "antfu/no-top-level-await": "off",
-          "e18e/prefer-static-regex": "off",
-          "no-unused-expressions": "off",
-          "typescript/explicit-function-return-type": "off",
-          "vitest/consistent-test-it": [
-            "error",
-            {
-              "fn": "it",
-              "withinDescribe": "it",
-            },
-          ],
-          "vitest/no-identical-title": "error",
-          "vitest/no-import-node-test": "error",
-          "vitest/prefer-hooks-in-order": "error",
-          "vitest/prefer-lowercase-title": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.vue",
-        ],
-        "jsPlugins": [
-          "eslint-plugin-antfu",
-        ],
-        "plugins": [
-          "vue",
-          "typescript",
-        ],
-        "rules": {
-          "antfu/no-top-level-await": "off",
-          "typescript/explicit-function-return-type": "off",
           "vue/component-definition-name-casing": "warn",
           "vue/no-arrow-functions-in-watch": "error",
           "vue/no-async-in-computed-properties": "error",
@@ -1476,7 +1284,6 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
           "**/*.md/**/*.vue",
         ],
         "jsPlugins": [
@@ -1512,35 +1319,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
-        ],
-        "jsPlugins": [
-          "eslint-plugin-antfu",
-        ],
-        "plugins": [
-          "typescript",
-        ],
-        "rules": {
-          "antfu/no-top-level-await": "off",
-          "typescript/explicit-function-return-type": "off",
-        },
-      },
-      {
-        "files": [
-          "**/cli/**/*.?([cm])[jt]s?(x)",
-          "**/cli.?([cm])[jt]s?(x)",
-        ],
-        "jsPlugins": [
-          "eslint-plugin-antfu",
-        ],
-        "rules": {
-          "antfu/no-top-level-await": "off",
-        },
-      },
-      {
-        "files": [
           "**/bin/**/*",
-          "**/bin.?([cm])[jt]s?(x)",
         ],
         "jsPlugins": [
           "eslint-plugin-antfu",
@@ -1548,19 +1327,6 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
         "rules": {
           "antfu/no-import-dist": "off",
           "antfu/no-import-node-modules-by-path": "off",
-        },
-      },
-      {
-        "files": [
-          "**/*.d.?([cm])ts",
-        ],
-        "jsPlugins": [
-          "eslint-plugin-eslint-comments",
-          "eslint-plugin-unused-imports",
-        ],
-        "rules": {
-          "eslint-comments/no-unlimited-disable": "off",
-          "unused-imports/no-unused-vars": "off",
         },
       },
       {
@@ -1573,22 +1339,6 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
         ],
         "rules": {
           "typescript/no-require-imports": "off",
-        },
-      },
-      {
-        "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
-        ],
-        "jsPlugins": [
-          "eslint-plugin-antfu",
-        ],
-        "plugins": [
-          "typescript",
-        ],
-        "rules": {
-          "antfu/no-top-level-await": "off",
-          "typescript/explicit-function-return-type": "off",
         },
       },
     ],
@@ -2344,18 +2094,6 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
     "js-plugins": [],
     "not-implemented": [
       "no-restricted-syntax",
-      "node/no-deprecated-api",
-      "node/prefer-global/buffer",
-      "node/prefer-global/process",
-      "node/process-exit-as-throw",
-      "jsdoc/check-param-names",
-      "jsdoc/check-types",
-      "jsdoc/no-multi-asterisks",
-      "jsdoc/require-returns-check",
-      "jsdoc/require-yields-check",
-      "jsdoc/check-alignment",
-      "jsdoc/multiline-blocks",
-      "vitest/no-only-tests",
       "vue/jsx-uses-vars",
       "vue/no-deprecated-dollar-listeners-api",
       "vue/no-deprecated-dollar-scopedslots-api",
@@ -2367,6 +2105,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       "vue/order-in-components",
       "vue/component-options-name-casing",
       "vue/no-irregular-whitespace",
+      "node/prefer-global/process",
     ],
     "nursery": [
       "no-undef",
@@ -2491,9 +2230,26 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
     "ESLint import-sorting rules like \`sort-imports\` were not migrated because they conflict with Oxfmt's import sorting.
 Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-plugin-perfectionist/sort-imports\`, is disabled by default, and will need to be enabled.
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
+    "Extglob patterns are not supported: "**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.?([cm])jsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])tsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])ts".",
+    "Extglob patterns are not supported: "**/__tests__/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.spec.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.test.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.bench.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.benchmark.?([cm])[jt]s?(x)".",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
     "ignore list inside overrides is not supported",
+    "Extglob patterns are not supported: "**/*.md/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/scripts/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/bin.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.d.?([cm])ts".",
+    "Extglob patterns are not supported: "**/*.config.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.config.*.?([cm])[jt]s?(x)".",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
@@ -2634,53 +2390,10 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
+          "**/*.vue",
         ],
         "plugins": [
-          "node",
-          "jsdoc",
-          "unicorn",
-        ],
-        "rules": {
-          "jsdoc/check-access": "warn",
-          "jsdoc/check-property-names": "warn",
-          "jsdoc/empty-tags": "warn",
-          "jsdoc/implements-on-classes": "warn",
-          "jsdoc/no-defaults": "warn",
-          "jsdoc/require-param-name": "warn",
-          "jsdoc/require-property": "warn",
-          "jsdoc/require-property-description": "warn",
-          "jsdoc/require-property-name": "warn",
-          "jsdoc/require-returns-description": "warn",
-          "node/handle-callback-err": [
-            "error",
-            "^(err|error)$",
-          ],
-          "node/no-exports-assign": "error",
-          "node/no-new-require": "error",
-          "node/no-path-concat": "error",
-          "unicorn/consistent-empty-array-spread": "error",
-          "unicorn/error-message": "error",
-          "unicorn/escape-case": "error",
-          "unicorn/new-for-builtins": "error",
-          "unicorn/no-instanceof-builtins": "error",
-          "unicorn/no-new-array": "error",
-          "unicorn/no-new-buffer": "error",
-          "unicorn/number-literal-case": "error",
-          "unicorn/prefer-dom-node-text-content": "error",
-          "unicorn/prefer-includes": "error",
-          "unicorn/prefer-node-protocol": "error",
-          "unicorn/prefer-number-properties": "error",
-          "unicorn/prefer-string-starts-ends-with": "error",
-          "unicorn/prefer-type-error": "error",
-          "unicorn/throw-new-error": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
-          "**/*.vue",
+          "vue",
         ],
         "rules": {
           "constructor-super": "off",
@@ -2746,6 +2459,7 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
               "prefer": "type-imports",
             },
           ],
+          "typescript/explicit-function-return-type": "off",
           "typescript/method-signature-style": [
             "error",
             "property",
@@ -2779,44 +2493,6 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
           "typescript/prefer-namespace-keyword": "error",
           "typescript/triple-slash-reference": "off",
           "typescript/unified-signatures": "off",
-        },
-      },
-      {
-        "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "vitest",
-        ],
-        "rules": {
-          "no-unused-expressions": "off",
-          "typescript/explicit-function-return-type": "off",
-          "vitest/consistent-test-it": [
-            "error",
-            {
-              "fn": "it",
-              "withinDescribe": "it",
-            },
-          ],
-          "vitest/no-identical-title": "error",
-          "vitest/no-import-node-test": "error",
-          "vitest/prefer-hooks-in-order": "error",
-          "vitest/prefer-lowercase-title": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.vue",
-        ],
-        "plugins": [
-          "vue",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
           "vue/component-definition-name-casing": "warn",
           "vue/no-arrow-functions-in-watch": "error",
           "vue/no-async-in-computed-properties": "error",
@@ -2860,7 +2536,6 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
           "**/*.md/**/*.vue",
         ],
         "rules": {
@@ -2881,28 +2556,11 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
-        },
-      },
-      {
-        "files": [
           "**/*.js",
           "**/*.cjs",
         ],
         "rules": {
           "typescript/no-require-imports": "off",
-        },
-      },
-      {
-        "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
         },
       },
     ],
@@ -3369,18 +3027,6 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
     ],
     "not-implemented": [
       "no-restricted-syntax",
-      "node/no-deprecated-api",
-      "node/prefer-global/buffer",
-      "node/prefer-global/process",
-      "node/process-exit-as-throw",
-      "jsdoc/check-param-names",
-      "jsdoc/check-types",
-      "jsdoc/no-multi-asterisks",
-      "jsdoc/require-returns-check",
-      "jsdoc/require-yields-check",
-      "jsdoc/check-alignment",
-      "jsdoc/multiline-blocks",
-      "vitest/no-only-tests",
       "vue/jsx-uses-vars",
       "vue/no-deprecated-dollar-listeners-api",
       "vue/no-deprecated-dollar-scopedslots-api",
@@ -3392,6 +3038,7 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       "vue/order-in-components",
       "vue/component-options-name-casing",
       "vue/no-irregular-whitespace",
+      "node/prefer-global/process",
     ],
     "nursery": [
       "no-undef",
@@ -3515,9 +3162,26 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
     "ESLint import-sorting rules like \`sort-imports\` were not migrated because they conflict with Oxfmt's import sorting.
 Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-plugin-perfectionist/sort-imports\`, is disabled by default, and will need to be enabled.
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
+    "Extglob patterns are not supported: "**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.?([cm])jsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])tsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])ts".",
+    "Extglob patterns are not supported: "**/__tests__/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.spec.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.test.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.bench.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.benchmark.?([cm])[jt]s?(x)".",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
     "ignore list inside overrides is not supported",
+    "Extglob patterns are not supported: "**/*.md/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/scripts/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/bin.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.d.?([cm])ts".",
+    "Extglob patterns are not supported: "**/*.config.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.config.*.?([cm])[jt]s?(x)".",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
@@ -3656,56 +3320,11 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "node",
-          "jsdoc",
-          "unicorn",
-        ],
-        "rules": {
-          "jsdoc/check-access": "warn",
-          "jsdoc/check-property-names": "warn",
-          "jsdoc/empty-tags": "warn",
-          "jsdoc/implements-on-classes": "warn",
-          "jsdoc/no-defaults": "warn",
-          "jsdoc/require-param-name": "warn",
-          "jsdoc/require-property": "warn",
-          "jsdoc/require-property-description": "warn",
-          "jsdoc/require-property-name": "warn",
-          "jsdoc/require-returns-description": "warn",
-          "node/handle-callback-err": [
-            "error",
-            "^(err|error)$",
-          ],
-          "node/no-exports-assign": "error",
-          "node/no-new-require": "error",
-          "node/no-path-concat": "error",
-          "unicorn/consistent-empty-array-spread": "error",
-          "unicorn/error-message": "error",
-          "unicorn/escape-case": "error",
-          "unicorn/new-for-builtins": "error",
-          "unicorn/no-instanceof-builtins": "error",
-          "unicorn/no-new-array": "error",
-          "unicorn/no-new-buffer": "error",
-          "unicorn/number-literal-case": "error",
-          "unicorn/prefer-dom-node-text-content": "error",
-          "unicorn/prefer-includes": "error",
-          "unicorn/prefer-node-protocol": "error",
-          "unicorn/prefer-number-properties": "error",
-          "unicorn/prefer-string-starts-ends-with": "error",
-          "unicorn/prefer-type-error": "error",
-          "unicorn/throw-new-error": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
           "**/*.vue",
         ],
         "plugins": [
           "typescript",
+          "vue",
         ],
         "rules": {
           "constructor-super": "off",
@@ -3766,6 +3385,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
               "prefer": "type-imports",
             },
           ],
+          "typescript/explicit-function-return-type": "off",
           "typescript/method-signature-style": [
             "error",
             "property",
@@ -3799,46 +3419,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "typescript/prefer-namespace-keyword": "error",
           "typescript/triple-slash-reference": "off",
           "typescript/unified-signatures": "off",
-        },
-      },
-      {
-        "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "vitest",
-          "typescript",
-        ],
-        "rules": {
-          "no-unused-expressions": "off",
-          "typescript/explicit-function-return-type": "off",
-          "vitest/consistent-test-it": [
-            "error",
-            {
-              "fn": "it",
-              "withinDescribe": "it",
-            },
-          ],
-          "vitest/no-identical-title": "error",
-          "vitest/no-import-node-test": "error",
-          "vitest/prefer-hooks-in-order": "error",
-          "vitest/prefer-lowercase-title": "error",
-        },
-      },
-      {
-        "files": [
-          "**/*.vue",
-        ],
-        "plugins": [
-          "vue",
-          "typescript",
-        ],
-        "rules": {
-          "typescript/explicit-function-return-type": "off",
           "vue/component-definition-name-casing": "warn",
           "vue/no-arrow-functions-in-watch": "error",
           "vue/no-async-in-computed-properties": "error",
@@ -3882,7 +3462,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
           "**/*.md/**/*.vue",
         ],
         "plugins": [
@@ -3907,27 +3486,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "typescript",
-        ],
-        "rules": {
-          "no-console": "off",
-          "typescript/explicit-function-return-type": "off",
-        },
-      },
-      {
-        "files": [
-          "**/cli/**/*.?([cm])[jt]s?(x)",
-          "**/cli.?([cm])[jt]s?(x)",
-        ],
-        "rules": {
-          "no-console": "off",
-        },
-      },
-      {
-        "files": [
           "**/*.js",
           "**/*.cjs",
         ],
@@ -3936,19 +3494,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
         ],
         "rules": {
           "typescript/no-require-imports": "off",
-        },
-      },
-      {
-        "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
-        ],
-        "plugins": [
-          "typescript",
-        ],
-        "rules": {
-          "no-console": "off",
-          "typescript/explicit-function-return-type": "off",
         },
       },
     ],
@@ -4382,18 +3927,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
     ],
     "not-implemented": [
       "no-restricted-syntax",
-      "node/no-deprecated-api",
-      "node/prefer-global/buffer",
-      "node/prefer-global/process",
-      "node/process-exit-as-throw",
-      "jsdoc/check-param-names",
-      "jsdoc/check-types",
-      "jsdoc/no-multi-asterisks",
-      "jsdoc/require-returns-check",
-      "jsdoc/require-yields-check",
-      "jsdoc/check-alignment",
-      "jsdoc/multiline-blocks",
-      "vitest/no-only-tests",
       "vue/jsx-uses-vars",
       "vue/no-deprecated-dollar-listeners-api",
       "vue/no-deprecated-dollar-scopedslots-api",
@@ -4405,6 +3938,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "vue/order-in-components",
       "vue/component-options-name-casing",
       "vue/no-irregular-whitespace",
+      "node/prefer-global/process",
     ],
     "nursery": [
       "no-undef",
@@ -4529,9 +4063,26 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
     "ESLint import-sorting rules like \`sort-imports\` were not migrated because they conflict with Oxfmt's import sorting.
 Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-plugin-perfectionist/sort-imports\`, is disabled by default, and will need to be enabled.
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
+    "Extglob patterns are not supported: "**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.?([cm])jsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])tsx".",
+    "Extglob patterns are not supported: "**/*.?([cm])ts".",
+    "Extglob patterns are not supported: "**/__tests__/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.spec.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.test.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.bench.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.benchmark.?([cm])[jt]s?(x)".",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
     "ignore list inside overrides is not supported",
+    "Extglob patterns are not supported: "**/*.md/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/scripts/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli/**/*.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/cli.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/bin.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.d.?([cm])ts".",
+    "Extglob patterns are not supported: "**/*.config.?([cm])[jt]s?(x)".",
+    "Extglob patterns are not supported: "**/*.config.*.?([cm])[jt]s?(x)".",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
