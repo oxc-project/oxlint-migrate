@@ -95,5 +95,5 @@
   "lint-staged": {
     "*": "oxfmt --no-error-on-unmatched-pattern"
   },
-  "packageManager": "pnpm@12.6.0"
+  "packageManager": "pnpm@12.10.0"
 }
