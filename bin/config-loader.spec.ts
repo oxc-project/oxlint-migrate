@@ -1,10 +1,22 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { loadESLintConfig } from './config-loader.js';
-import { existsSync } from 'node:fs';
+import { getLegacyConfigHint, loadESLintConfig } from './config-loader.js';
+import { existsSync, statSync } from 'node:fs';
 
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),
+  statSync: vi.fn(),
 }));
+
+it.each(['', '.js', '.cjs', '.json', '.yaml', '.yml'])(
+  'recognizes .eslintrc%s by filename',
+  (suffix) => {
+    const filename = `.eslintrc${suffix}`;
+    vi.mocked(statSync, { partial: true }).mockImplementation((file) => ({
+      isFile: () => file === filename,
+    }));
+    expect(getLegacyConfigHint('.')).toContain(filename);
+  }
+);
 
 describe('loadESLintConfig', () => {
   beforeEach(() => {

@@ -1,7 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 const runMigrate = (args: string[]) => {
   execFileSync(
@@ -17,18 +23,18 @@ const runMigrate = (args: string[]) => {
 const projectRoot = process.cwd();
 const cliScript = path.join(projectRoot, 'bin', 'oxlint-migrate.ts');
 
+const spawnMigrate = (args: string[], cwd = projectRoot) =>
+  spawnSync(
+    process.execPath,
+    ['--import', '@oxc-node/core/register', cliScript, ...args],
+    { cwd, encoding: 'utf8' }
+  );
+
 const runMigrateWithStderr = (
   args: string[],
   options?: { cwd?: string }
 ): { stdout: string; stderr: string } => {
-  const result = spawnSync(
-    process.execPath,
-    ['--import', '@oxc-node/core/register', cliScript, ...args],
-    {
-      cwd: options?.cwd ?? projectRoot,
-      stdio: 'pipe',
-    }
-  );
+  const result = spawnMigrate(args, options?.cwd);
 
   if (result.status !== 0) {
     throw new Error(
@@ -36,11 +42,62 @@ const runMigrateWithStderr = (
     );
   }
 
-  return {
-    stdout: result.stdout?.toString() ?? '',
-    stderr: result.stderr?.toString() ?? '',
-  };
+  return result;
 };
+
+describe('ESLint config discovery', () => {
+  let cwd: string;
+
+  beforeEach(() => {
+    cwd = mkdtempSync(path.join(projectRoot, '.tmp-oxlint-migrate-cli-'));
+    return () => rmSync(cwd, { recursive: true, force: true });
+  });
+
+  it('preserves the original error without a config', () => {
+    const result = spawnMigrate([], cwd);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.trim()).toBe(
+      'could not autodetect eslint config file'
+    );
+  });
+
+  it('suggests conversion without loading the legacy config', () => {
+    writeFileSync(
+      path.join(cwd, '.eslintrc.cjs'),
+      'throw new Error("legacy config executed")'
+    );
+    const result = spawnMigrate([], cwd);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(
+      'could not autodetect eslint config file\nConvert .eslintrc.cjs to an ESLint flat config'
+    );
+    expect(result.stderr).not.toContain('legacy config executed');
+    expect(existsSync(path.join(cwd, '.oxlintrc.json'))).toBe(false);
+  });
+
+  it('keeps the missing flat config path alongside the legacy hint', () => {
+    writeFileSync(path.join(cwd, '.eslintrc.yml'), 'extends: standard');
+    const result = spawnMigrate(['eslint.config.js'], cwd);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(
+      `eslint config file not found: ${path.join(cwd, 'eslint.config.js')}\n`
+    );
+    expect(result.stderr).toContain(
+      'Convert .eslintrc.yml to an ESLint flat config'
+    );
+  });
+
+  it('uses the detected flat config without a legacy hint', () => {
+    writeFileSync(path.join(cwd, '.eslintrc.yml'), 'extends: standard');
+    writeFileSync(path.join(cwd, 'eslint.config.mjs'), 'export default []');
+    const { stderr } = runMigrateWithStderr([], { cwd });
+    expect(stderr).not.toContain('.eslintrc.yml');
+    expect(existsSync(path.join(cwd, '.oxlintrc.json'))).toBe(true);
+  });
+});
 
 describe('oxlint-migrate CLI defaults', () => {
   it('enables --js-plugins by default but not --type-aware', () => {

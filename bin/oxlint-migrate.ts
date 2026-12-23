@@ -5,6 +5,7 @@ import { existsSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   getAutodetectedEslintConfigName,
+  getLegacyConfigHint,
   loadESLintConfig,
 } from './config-loader.js';
 import main from '../src/index.js';
@@ -184,7 +185,9 @@ program
     }
 
     if (filePath === undefined) {
-      program.error(`could not autodetect eslint config file`);
+      program.error(
+        `could not autodetect eslint config file${getLegacyConfigHint(cwd)}`
+      );
     }
 
     const resetPreFix = await preFixForJsPlugins();
