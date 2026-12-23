@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),
+  statSync: vi.fn(),
 }));
 
 describe('loadESLintConfig', () => {
