@@ -213,10 +213,18 @@ program
       renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
     }
 
-    writeFileSync(
-      oxlintFilePath,
-      getConfigContent(oxlintFilePath, oxlintConfig)
-    );
+    try {
+      writeFileSync(
+        oxlintFilePath,
+        getConfigContent(oxlintFilePath, oxlintConfig)
+      );
+    } catch (error) {
+      // If writing the new config fails, restore the backup if it exists.
+      if (existsSync(`${oxlintFilePath}.bak`)) {
+        renameSync(`${oxlintFilePath}.bak`, oxlintFilePath);
+      }
+      throw error;
+    }
 
     const enabledRulesCount = countEnabledRules(oxlintConfig);
 
