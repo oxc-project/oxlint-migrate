@@ -26,6 +26,7 @@ When no config file is provided, the script searches for the default ESLint conf
 | `--js-plugins [bool]`       | \*\* Include ESLint plugins via `jsPlugins` key (enabled by default). Use `--js-plugins=false` to disable.                                                                                                                  |
 | `--details`                 | List rules that could not be migrated to oxlint                                                                                                                                                                             |
 | `--output-file <file>`      | The oxlint configuration file where ESLint v9 rules will be written to, default: `.oxlintrc.json`                                                                                                                           |
+| `--report-file <path>`      | Write a JSON config migration report to a new file. No report is written by default.                                                                                                                                        |
 | `--replace-eslint-comments` | Search in the project files for ESLint comments and replaces them with oxlint. Some ESLint comments are not supported and will be reported.                                                                                 |
 
 \* WARNING: When some `categories` are enabled, this tools will enable more rules with the combination of `plugins`.
@@ -35,6 +36,25 @@ This behavior can change in the future.
 \*\* WARNING: Tries to guess the plugin name. Should work fine with most plugin names, but is not perfect.
 Not every ESLint API is integrated with `oxlint`.
 Tested ESLint Plugins with `oxlint` can be found in this [Oxc Discussion](https://github.com/oxc-project/oxc/discussions/14862). See the caveats section for more details.
+
+### Migration report
+
+```shell
+npx @oxlint/migrate --report-file migration.json
+```
+
+The report covers config migration (including `--merge`), not `--replace-eslint-comments`. `--details` only changes the terminal output. The JSON object contains:
+
+- `enabledRulesCount`: distinct rule names explicitly enabled in the resulting config or its overrides, including existing rules when merging.
+- `skippedRulesCount`: sum of the lengths of the skipped rule lists.
+- `skippedRulesByCategory`: complete, sorted lists of distinct rule names for `nursery`, `type-aware`, `not-implemented`, `js-plugins` and `unsupported`, including empty lists.
+- `warnings`: sorted, distinct migration warning messages.
+
+These counts describe the migration, not whether Oxlint and ESLint enforce equivalent behavior.
+
+Choose a new report file in an existing directory. Paths can be absolute or relative to the working directory. The report cannot replace an existing file or symlink, or use the path of the ESLint input, Oxlint output or its `.bak` backup.
+
+If the CLI cannot write the report or you combine the flag with `--replace-eslint-comments`, it exits nonzero before changing the config or comments. If saving the config fails, the CLI removes the new report.
 
 ### User Flow
 
