@@ -187,6 +187,7 @@ exports[`puppeteer > puppeteer 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -210,9 +211,7 @@ exports[`puppeteer > puppeteer 1`] = `
       ],
       "import/no-cycle": [
         "error",
-        {
-          "maxDepth": Infinity,
-        },
+        {},
       ],
       "no-caller": "error",
       "no-cond-assign": "error",
@@ -506,6 +505,7 @@ exports[`puppeteer --js-plugins > puppeteer--js-plugins 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -534,9 +534,7 @@ exports[`puppeteer --js-plugins > puppeteer--js-plugins 1`] = `
       ],
       "import/no-cycle": [
         "error",
-        {
-          "maxDepth": Infinity,
-        },
+        {},
       ],
       "mocha/no-exclusive-tests": "error",
       "no-caller": "error",
@@ -819,6 +817,7 @@ exports[`puppeteer --type-aware > puppeteer--type-aware 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -842,9 +841,7 @@ exports[`puppeteer --type-aware > puppeteer--type-aware 1`] = `
       ],
       "import/no-cycle": [
         "error",
-        {
-          "maxDepth": Infinity,
-        },
+        {},
       ],
       "no-caller": "error",
       "no-cond-assign": "error",
@@ -1106,6 +1103,7 @@ exports[`puppeteer merge > puppeteer--merge 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -1121,9 +1119,7 @@ exports[`puppeteer merge > puppeteer--merge 1`] = `
       ],
       "import/no-cycle": [
         "error",
-        {
-          "maxDepth": Infinity,
-        },
+        {},
       ],
       "no-implied-eval": "error",
       "no-labels": "error",

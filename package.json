@@ -1,6 +1,6 @@
 {
   "name": "@oxlint/migrate",
-  "version": "1.98.0",
+  "version": "1.99.0",
   "description": "Generates a `.oxlintrc.json` from a existing eslint flat config",
   "keywords": [
     "eslint",
@@ -40,7 +40,7 @@
   "dependencies": {
     "commander": "^15.0.0",
     "globals": "^17.0.0",
-    "oxc-parser": "^0.162.0",
+    "oxc-parser": "^0.164.0",
     "tinyglobby": "^0.2.14"
   },
   "devDependencies": {
@@ -56,7 +56,7 @@
     "@stylistic/eslint-plugin-ts": "^4.4.1",
     "@tanstack/eslint-plugin-query": "^5.91.4",
     "@tanstack/eslint-plugin-router": "^1.161.4",
-    "@types/eslint-config-prettier": "^6.11.3",
+    "@types/eslint-config-prettier": "^10.0.0",
     "@types/node": "^25.0.0",
     "@typescript-eslint/eslint-plugin": "^8.35.0",
     "@typescript-eslint/parser": "^8.35.0",
@@ -84,8 +84,8 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.0.0",
     "next": "^16.0.0",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.98.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "oxlint-tsgolint": "^7.0.0",
     "tsdown": "^0.23.0",
     "typescript": "^6.0.3",
