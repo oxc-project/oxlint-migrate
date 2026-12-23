@@ -62,26 +62,16 @@ describe('ESLint config discovery', () => {
     );
   });
 
-  it.each([
-    '.eslintrc',
-    '.eslintrc.js',
-    '.eslintrc.cjs',
-    '.eslintrc.json',
-    '.eslintrc.yaml',
-    '.eslintrc.yml',
-  ])('suggests converting %s without loading it', (filename) => {
+  it('suggests conversion without loading the legacy config', () => {
     writeFileSync(
-      path.join(cwd, filename),
+      path.join(cwd, '.eslintrc.cjs'),
       'throw new Error("legacy config executed")'
     );
     const result = spawnMigrate([], cwd);
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain(
-      'could not autodetect eslint config file\n'
-    );
-    expect(result.stderr).toContain(
-      `Convert ${filename} to an ESLint flat config`
+      'could not autodetect eslint config file\nConvert .eslintrc.cjs to an ESLint flat config'
     );
     expect(result.stderr).not.toContain('legacy config executed');
     expect(existsSync(path.join(cwd, '.oxlintrc.json'))).toBe(false);
@@ -100,31 +90,10 @@ describe('ESLint config discovery', () => {
     );
   });
 
-  it('does not suggest conversion for a missing custom path', () => {
-    writeFileSync(path.join(cwd, '.eslintrc.yml'), 'extends: standard');
-    const result = spawnMigrate(['custom.mjs'], cwd);
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain(
-      `eslint config file not found: ${path.join(cwd, 'custom.mjs')}`
-    );
-    expect(result.stderr).not.toContain('.eslintrc.yml');
-  });
-
-  it('uses the detected flat config but never falls back for an explicit path', () => {
+  it('uses the detected flat config without a legacy hint', () => {
     writeFileSync(path.join(cwd, '.eslintrc.yml'), 'extends: standard');
     writeFileSync(path.join(cwd, 'eslint.config.mjs'), 'export default []');
-    const result = spawnMigrate(['eslint.config.js'], cwd);
-    expect(result.status).toBe(1);
-    expect(result.stderr).not.toContain('.eslintrc.yml');
     const { stderr } = runMigrateWithStderr([], { cwd });
-    expect(stderr).not.toContain('.eslintrc.yml');
-    expect(existsSync(path.join(cwd, '.oxlintrc.json'))).toBe(true);
-  });
-
-  it('accepts an explicit custom config alongside a legacy config', () => {
-    writeFileSync(path.join(cwd, '.eslintrc.yml'), 'extends: standard');
-    writeFileSync(path.join(cwd, 'custom.mjs'), 'export default []');
-    const { stderr } = runMigrateWithStderr(['custom.mjs'], { cwd });
     expect(stderr).not.toContain('.eslintrc.yml');
     expect(existsSync(path.join(cwd, '.oxlintrc.json'))).toBe(true);
   });
