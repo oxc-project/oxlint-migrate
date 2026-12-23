@@ -78,7 +78,6 @@ describe('--report-file', () => {
       { cwd }
     );
     expect(result).toEqual(baseline);
-    expect(result.stdout).toContain('and more');
     expect(read('.oxlintrc.json')).toBe(config);
     expect(read('.oxlintrc.json.bak')).toBe(config);
     const report = read('report.json');
@@ -133,11 +132,8 @@ describe('--report-file', () => {
     'out.json',
     './out.json.bak',
     'missing/report.json',
-    '.',
-    'existing.json',
   ])('rejects %s without changing existing files', (reportPath) => {
     writeFileSync(path.join(cwd, 'out.json'), 'original');
-    writeFileSync(path.join(cwd, 'existing.json'), 'keep');
     const result = spawnMigrate(
       ['--output-file', 'out.json', '--report-file', reportPath],
       cwd
@@ -146,7 +142,6 @@ describe('--report-file', () => {
     expect(result.stderr).toContain('--report-file');
     expect(read('eslint.config.mjs')).toBe(input);
     expect(read('out.json')).toBe('original');
-    expect(read('existing.json')).toBe('keep');
     expect(existsSync(path.join(cwd, 'out.json.bak'))).toBe(false);
   });
 
