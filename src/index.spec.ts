@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import main from './index.js';
+import { DefaultReporter } from './reporter.js';
 import globals from 'globals';
 
 describe('main', () => {
@@ -616,5 +617,122 @@ describe('main', () => {
       ],
       plugins: [],
     });
+  });
+
+  test('override ignores become excludeFiles', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**', 'src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**', 'src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+  });
+
+  test('keeps same-files overrides with different ignores apart', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**'],
+        rules: {
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/legacy.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**'],
+        rules: {
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+  });
+
+  test('still merges same-files overrides with the same ignores', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**'],
+        rules: {
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**'],
+        rules: {
+          'no-console': 'error',
+          eqeqeq: 'error',
+        },
+      },
+    ]);
+  });
+
+  test('skips override ignores with negated patterns and warns', async () => {
+    const reporter = new DefaultReporter();
+    const result = await main(
+      [
+        {
+          files: ['src/**/*.ts'],
+          ignores: ['src/ui/**', '!src/ui/keep.ts'],
+          rules: {
+            'no-console': 'error',
+          },
+        },
+      ],
+      undefined,
+      { reporter }
+    );
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+    expect(reporter.getWarnings()).toStrictEqual([
+      'negated patterns in an override ignore list are not supported: ["src/ui/**","!src/ui/keep.ts"]',
+    ]);
   });
 });
