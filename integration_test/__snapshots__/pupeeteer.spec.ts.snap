@@ -187,6 +187,7 @@ exports[`puppeteer > puppeteer 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -504,6 +505,7 @@ exports[`puppeteer --js-plugins > puppeteer--js-plugins 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -815,6 +817,7 @@ exports[`puppeteer --type-aware > puppeteer--type-aware 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
@@ -1100,6 +1103,7 @@ exports[`puppeteer merge > puppeteer--merge 1`] = `
     ],
     "plugins": [
       "unicorn",
+      "vitest",
       "import",
     ],
     "rules": {
