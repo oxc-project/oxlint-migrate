@@ -20,6 +20,7 @@ import {
   formatMigrationOutput,
   displayMigrationResult,
 } from './output-formatter.js';
+import { getConfigContent } from './config-generator.js';
 
 const cwd = process.cwd();
 
@@ -111,7 +112,7 @@ program
   .argument('[eslint-config]', 'The path to the eslint v9 config file')
   .option(
     '--output-file <file>',
-    'The oxlint configuration file where to eslint v9 rules will be written to',
+    'The oxlint configuration file where to eslint v9 rules will be written to. Can be used to generate `oxlint.config.ts` file with the correct `defineConfig` import.',
     '.oxlintrc.json'
   )
   .option(
@@ -157,6 +158,10 @@ program
       typeAware: !!cliOptions.typeAware,
       jsPlugins,
     };
+
+    if (options.merge && !oxlintFilePath.endsWith('.json')) {
+      program.error(`output file must be a .json file when using --merge`);
+    }
 
     // Warn if --type-aware is used and tsconfig.json has baseUrl set,
     // since tsgo does not support baseUrl.
@@ -208,7 +213,10 @@ program
       renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
     }
 
-    writeFileSync(oxlintFilePath, JSON.stringify(oxlintConfig, null, 2));
+    writeFileSync(
+      oxlintFilePath,
+      getConfigContent(oxlintFilePath, oxlintConfig)
+    );
 
     const enabledRulesCount = countEnabledRules(oxlintConfig);
 
