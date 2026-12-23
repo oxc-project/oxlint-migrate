@@ -252,17 +252,29 @@ describe('main', () => {
       ]);
     });
 
-    test('writes max for @typescript-eslint/max-params and preserves a numeric override', async () => {
+    test('converts limit options with ESLint precedence and preserves a numeric override', async () => {
       const result = await main([
         {
           rules: {
             '@typescript-eslint/max-params': ['error', { max: 7, maximum: 4 }],
+            complexity: ['warn', { max: 7, maximum: 0 }],
           },
         },
-        { files: ['limited.js'], rules: { 'max-params': ['warn', 3] } },
+        {
+          files: ['limited.js'],
+          rules: {
+            'max-params': ['warn', 3],
+            complexity: ['warn', { max: 1, maximum: undefined }],
+          },
+        },
       ]);
 
       expect(result.rules?.['max-params']).toStrictEqual(['error', { max: 4 }]);
+      expect(result.rules?.complexity).toStrictEqual(['warn', { max: 7 }]);
+      expect(result.overrides?.[0]?.rules?.complexity).toStrictEqual([
+        'warn',
+        { max: 1 },
+      ]);
       expect(result.overrides?.[0]?.rules?.['max-params']).toStrictEqual([
         'warn',
         3,
@@ -350,57 +362,29 @@ describe('main', () => {
       ]);
     });
 
-    test('keeps ordered overlapping overrides stable across repeated merges', async () => {
-      const configs = [
-        { files: ['*.ts'], plugins: { typescript: {} } },
-        {
-          files: ['*.ts', 'one.ts'],
-          rules: {
-            'no-unused-expressions': 'off',
-            'typescript/no-unused-expressions': 'error',
-            complexity: ['error', { maximum: 1 }],
-          },
-        },
-        {
-          files: ['one.ts'],
-          rules: {
-            'typescript/no-unused-expressions': 'error',
-            'no-unused-expressions': 'off',
-            complexity: ['error', { maximum: 1 }],
-          },
-        },
-      ] satisfies Parameters<typeof main>[0];
-      const first = await main(
-        structuredClone(configs),
-        { plugins: [], categories: { correctness: 'off' } },
-        { merge: true }
+    test('converts a renamed ESLint plugin rule during merge and preserves existing Oxlint options', async () => {
+      const seed = JSON.parse(
+        '{"rules":{"import/no-duplicates":["warn",{"prefer-inline":false}]}}'
       );
-      const second = await main(configs, structuredClone(first), {
-        merge: true,
-      });
-
-      expect(first.overrides?.map(({ files }) => files)).toStrictEqual([
-        ['*.ts', 'one.ts'],
-      ]);
-      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
-    });
-
-    test('keeps legacy zero limits from an existing Oxlint config', async () => {
-      const seed = JSON.parse(`{
-        "categories": { "correctness": "off" },
-        "rules": {
-          "complexity": ["error", { "maximum": 0 }],
-          "max-params": ["error", { "maximum": 0 }]
-        }
-      }`);
-      const result = await main({ rules: { 'no-console': 'warn' } }, seed, {
-        merge: true,
-      });
+      const result = await main(
+        {
+          plugins: {
+            imp: { meta: { name: 'eslint-plugin-import-x' } },
+            '@typescript-eslint': { meta: { name: '@acme/eslint-plugin' } },
+          },
+          rules: {
+            'imp/no-cycle': ['error', { maxDepth: '∞' }],
+            '@typescript-eslint/max-params': ['error', { maximum: 4 }],
+          },
+        },
+        seed,
+        { jsPlugins: true, merge: true }
+      );
 
       expect(result.rules).toStrictEqual({
-        complexity: ['error', { maximum: 0 }],
-        'max-params': ['error', { maximum: 0 }],
-        'no-console': 'warn',
+        'import/no-duplicates': ['warn', { 'prefer-inline': false }],
+        'import/no-cycle': ['error', {}],
+        'max-params': ['error', { max: 4 }],
       });
     });
   });

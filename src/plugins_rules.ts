@@ -235,6 +235,13 @@ export const transformRuleEntry = (
         : originalRule;
 
     const normalizedConfig = normalizeSeverityValue(config)!;
+    // Look the options up by the name the rule is written under.
+    convertRuleOptions(
+      isIgnoredPluginRule(rule)
+        ? rule
+        : resolveJsPluginRuleName(rule, effectivePlugins),
+      normalizedConfig
+    );
 
     if (isOxfmtImportSortingRule(rule)) {
       if (isActiveValue(normalizedConfig)) {
@@ -669,16 +676,16 @@ export const replaceCanonicalPluginPrefixes = (
 };
 
 type RuleOptions = Record<string, unknown>;
-const renameOption = (from: string, to: string) => (options: RuleOptions) => {
-  if (!Object.hasOwn(options, from)) return options;
-  const entries = Object.entries(options).filter(([key]) => key !== to);
-  return Object.fromEntries(
-    entries.map(([key, value]) => [key === from ? to : key, value])
+const renameOption = (from: string, to: string) => (options: RuleOptions) =>
+  Object.fromEntries(
+    Object.entries(options).map(([key, value]) => [
+      key === from ? to : key,
+      value,
+    ])
   );
-};
 // ESLint uses `maximum || max`.
-const renameMaximum = (options: RuleOptions) =>
-  options.maximum ? renameOption('maximum', 'max')(options) : options;
+const renameMaximum = ({ maximum, ...rest }: RuleOptions) =>
+  maximum ? { ...rest, max: maximum } : rest;
 const constructorKinds = new Map([
   ['private-constructors', 'privateConstructors'],
   ['protected-constructors', 'protectedConstructors'],
@@ -686,49 +693,34 @@ const constructorKinds = new Map([
 const convertConstructors = (options: RuleOptions) => {
   const { allow } = options;
   if (!Array.isArray(allow)) return options;
-  if (!allow.some((kind) => constructorKinds.has(kind))) return options;
   const converted = allow.map((kind) => constructorKinds.get(kind) ?? kind);
   return { ...options, allow: converted };
 };
 
-const optionConverters = {
-  'import/no-cycle': (options: RuleOptions) => {
-    // Oxlint has no depth limit when maxDepth is omitted.
-    const depth = options.maxDepth;
-    if (depth !== Infinity && depth !== '∞') return options;
-    const { maxDepth: _, ...rest } = options;
-    return rest;
-  },
-  'import/no-duplicates': renameOption('prefer-inline', 'preferInline'),
-  complexity: renameMaximum,
-  'max-params': renameMaximum,
-  'typescript/max-params': renameMaximum,
-  'no-extra-boolean-cast': renameOption(
-    'enforceForLogicalOperands',
-    'enforceForInnerExpressions'
-  ),
-  'no-empty-function': convertConstructors,
-  'typescript/no-empty-function': convertConstructors,
-};
+const optionConverters: Record<string, (options: RuleOptions) => RuleOptions> =
+  {
+    'import/no-cycle': (options: RuleOptions) => {
+      // Oxlint has no depth limit when maxDepth is omitted.
+      const depth = options.maxDepth;
+      if (depth !== Infinity && depth !== '∞') return options;
+      const { maxDepth: _, ...rest } = options;
+      return rest;
+    },
+    'import/no-duplicates': renameOption('prefer-inline', 'preferInline'),
+    complexity: renameMaximum,
+    'max-params': renameMaximum,
+    'typescript/max-params': renameMaximum,
+    'no-extra-boolean-cast': renameOption(
+      'enforceForLogicalOperands',
+      'enforceForInnerExpressions'
+    ),
+    'typescript/no-empty-function': convertConstructors,
+  };
 
-export const convertRuleOptions = (config: OxlintConfig): void => {
-  const scopes = [config, ...(config.overrides ?? [])];
-  for (const [rule, convert] of Object.entries(optionConverters)) {
-    const copies = new Map<unknown[], OxlintConfigRuleSeverity>();
-    for (const { rules: entries } of scopes) {
-      const entry = entries?.[rule];
-      if (!entries || !Array.isArray(entry)) continue;
-      let copy = copies.get(entry);
-      if (!copy) {
-        const options = entry[1];
-        if (!options || typeof options !== 'object') continue;
-        const converted = convert(options as RuleOptions);
-        if (converted === options) continue;
-        copy = [...entry];
-        copy[1] = converted;
-        copies.set(entry, copy);
-      }
-      entries[rule] = copy;
-    }
-  }
+const convertRuleOptions = (rule: string, entry: OxlintConfigRuleSeverity) => {
+  const convert = optionConverters[normalizeRuleToCanonical(rule)];
+  if (!convert || !Array.isArray(entry)) return;
+  const options = entry[1];
+  if (!options || typeof options !== 'object') return;
+  entry[1] = convert(options as RuleOptions);
 };
