@@ -19,8 +19,8 @@ const cliScript = path.join(projectRoot, 'bin', 'oxlint-migrate.ts');
 
 const runMigrateWithStderr = (
   args: string[],
-  options?: { cwd?: string }
-): { stdout: string; stderr: string } => {
+  options?: { cwd?: string; allowFailure?: boolean }
+): { stdout: string; stderr: string; status: number | null } => {
   const result = spawnSync(
     process.execPath,
     ['--import', '@oxc-node/core/register', cliScript, ...args],
@@ -30,7 +30,7 @@ const runMigrateWithStderr = (
     }
   );
 
-  if (result.status !== 0) {
+  if (result.status !== 0 && !options?.allowFailure) {
     throw new Error(
       `CLI exited with code ${result.status}: ${result.stderr?.toString()}`
     );
@@ -39,6 +39,7 @@ const runMigrateWithStderr = (
   return {
     stdout: result.stdout?.toString() ?? '',
     stderr: result.stderr?.toString() ?? '',
+    status: result.status,
   };
 };
 
@@ -284,6 +285,39 @@ describe('--type-aware baseUrl warning', () => {
       );
 
       expect(stderr).not.toContain('baseUrl');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('output file with --merge', () => {
+  it('throws an error when output file is not a .json file and --merge is used', () => {
+    const tempDir = mkdtempSync(
+      path.join(projectRoot, '.tmp-oxlint-migrate-cli-')
+    );
+    try {
+      writeFileSync(
+        path.join(tempDir, 'eslint.config.mjs'),
+        `export default {
+  rules: {
+    '@typescript-eslint/no-floating-promises': 'error',
+    'regexp/no-lazy-ends': ['error', { ignorePartial: false }],
+  },
+};
+`,
+        'utf8'
+      );
+
+      const { stderr, status } = runMigrateWithStderr(
+        ['eslint.config.mjs', '--output-file', 'out.ts', '--merge'],
+        { cwd: tempDir, allowFailure: true }
+      );
+
+      expect(status).toBe(1);
+      expect(stderr).toContain(
+        'output file must be a .json file when using --merge'
+      );
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
