@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 
-import { program } from 'commander';
-import { existsSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import { Option, program } from 'commander';
+import {
+  existsSync,
+  renameSync,
+  writeFileSync,
+  readFileSync,
+  unlinkSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   getAutodetectedEslintConfigName,
@@ -16,6 +22,7 @@ import { writeFile } from 'node:fs/promises';
 import { preFixForJsPlugins } from '../src/js_plugin_fixes.js';
 import { DefaultReporter } from '../src/reporter.js';
 import { isOffValue } from '../src/plugins_rules.js';
+import { writeMigrationReport } from './migration-report.js';
 import {
   formatMigrationOutput,
   displayMigrationResult,
@@ -114,6 +121,12 @@ program
     'The oxlint configuration file where to eslint v9 rules will be written to',
     '.oxlintrc.json'
   )
+  .addOption(
+    new Option(
+      '--report-file <path>',
+      'Write a JSON config migration report to a new file.'
+    ).conflicts('replaceEslintComments')
+  )
   .option(
     '--merge',
     'Merge eslint configuration with an existing .oxlintrc.json configuration',
@@ -204,13 +217,35 @@ program
         ? await main(eslintConfigs.default, config, options)
         : await main(eslintConfigs, config, options);
 
-    if (existsSync(oxlintFilePath)) {
-      renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
+    const enabledRulesCount = countEnabledRules(oxlintConfig);
+    let reportPath: string | undefined;
+    if (cliOptions.reportFile !== undefined) {
+      reportPath = path.resolve(cwd, cliOptions.reportFile);
+      try {
+        writeMigrationReport(
+          reportPath,
+          oxlintFilePath,
+          reporter,
+          enabledRulesCount
+        );
+      } catch (error) {
+        program.error(
+          `cannot write --report-file ${reportPath}: ${String(error)}`
+        );
+      }
     }
 
-    writeFileSync(oxlintFilePath, JSON.stringify(oxlintConfig, null, 2));
-
-    const enabledRulesCount = countEnabledRules(oxlintConfig);
+    try {
+      if (existsSync(oxlintFilePath)) {
+        renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
+      }
+      writeFileSync(oxlintFilePath, JSON.stringify(oxlintConfig, null, 2));
+    } catch (error) {
+      if (reportPath) {
+        unlinkSync(reportPath);
+      }
+      throw error;
+    }
 
     const outputMessage = formatMigrationOutput({
       outputFileName: cliOptions.outputFile,
