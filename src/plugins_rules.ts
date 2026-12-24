@@ -121,7 +121,7 @@ const equivalentRuleNames = (rule: string): string[] => {
 const removePreviousOverrideRule = (
   rule: string,
   eslintConfig: ESLint.Config,
-  overrides?: (OxlintConfigOverride | ESLint.Config)[]
+  overrides?: OxlintConfigOverride[]
 ): void => {
   if (eslintConfig.files === undefined && overrides) {
     const names = equivalentRuleNames(rule);
@@ -206,7 +206,8 @@ export const mergeRootRules = (
   configs: ESLint.Config[],
   options: Options
 ): ESLint.Config[] => {
-  const overrides: ESLint.Config[] = [];
+  // The rules of the configs with `files` so far.
+  const overrides: ESLint.RulesRecord[] = [];
   // For each rule, the rules of the last root config that sets it.
   const owners: Record<string, ESLint.RulesRecord> = {};
   // For each rule, its last value with options. ESLint keeps them until a config sets new ones, even if the rule is off in between.
@@ -216,18 +217,33 @@ export const mergeRootRules = (
     const rules = { ...config.rules } as ESLint.RulesRecord;
     const copy = { ...config, rules };
     if (config.files !== undefined) {
-      overrides.push(copy);
+      overrides.push(rules);
       return copy;
     }
     for (const [rule, value] of Object.entries(rules)) {
-      removePreviousOverrideRule(rule, config, overrides);
+      const newValue = normalizeSeverityValue(value);
+      const hasOptions = Array.isArray(value) && value.length > 1;
+      for (const override of overrides) {
+        const previous = override[rule];
+        delete override[rule];
+        // Another ESLint rule with the same Oxlint name can still be on for these files.
+        if (isOffValue(newValue)) continue;
+        for (const name of equivalentRuleNames(rule)) delete override[name];
+        // These files keep their own options when only the severity changes.
+        if (!hasOptions && Array.isArray(previous) && previous.length > 1) {
+          override[rule] = mergeRuleConfig(
+            previous as OxlintConfigRuleSeverity,
+            newValue
+          ) as ESLint.RuleConfig;
+        }
+      }
       delete owners[rule]?.[rule];
       owners[rule] = rules;
       rules[rule] = mergeRuleConfig(
         withOptions[rule],
-        normalizeSeverityValue(value)
+        newValue
       ) as ESLint.RuleConfig;
-      if (Array.isArray(value) && value.length > 1) withOptions[rule] = value;
+      if (hasOptions) withOptions[rule] = value;
     }
     return copy;
   });

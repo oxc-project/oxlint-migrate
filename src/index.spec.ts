@@ -194,6 +194,66 @@ describe('main', () => {
     ]);
   });
 
+  test('merge root rules keeps the options of earlier files', async () => {
+    const result = await main(
+      [
+        {
+          files: ['**/*.js'],
+          rules: { 'no-unused-vars': ['warn', unusedVarsOptions] },
+        },
+        { rules: { 'no-unused-vars': 'error' } },
+      ],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.overrides).toEqual([
+      {
+        files: ['**/*.js'],
+        rules: { 'no-unused-vars': ['error', unusedVarsOptions] },
+      },
+    ]);
+    expect(result.rules?.['no-unused-vars']).toBe('error');
+  });
+
+  test('merge root rules keeps the core rule of earlier files when the TypeScript rule is off', async () => {
+    const result = await main(
+      [
+        { files: ['**/*.js'], rules: { 'no-unused-vars': 'error' } },
+        { rules: { '@typescript-eslint/no-unused-vars': 'off' } },
+      ],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.overrides).toEqual([
+      { files: ['**/*.js'], rules: { 'no-unused-vars': 'error' } },
+    ]);
+    expect(result.rules?.['no-unused-vars']).toBe('off');
+  });
+
+  test('merge applies later configs with the same files when the Oxlint config has overrides', async () => {
+    const files = ['**/*.ts'];
+    const result = await main(
+      [
+        { files, rules: { 'no-unused-vars': 'error' } },
+        {
+          files,
+          rules: {
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': 'error',
+          },
+        },
+        { rules: { '@typescript-eslint/no-unused-vars': 'off' } },
+      ],
+      { overrides: [] },
+      { merge: true }
+    );
+
+    expect(result.overrides).toBeUndefined();
+    expect(result.rules?.['no-unused-vars']).toBe('off');
+  });
+
   test('2 basic configs', async () => {
     const result = await main([
       {

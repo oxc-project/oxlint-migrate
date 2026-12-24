@@ -88,8 +88,9 @@ const buildConfig = (
   }
 
   // when merge use the existing overrides, or else create an empty one
+  // copy them, so that `detectSameOverride` finds only those and not the ones added below
   const overrides: OxlintConfigOverride[] = options?.merge
-    ? (oxlintConfig.overrides ?? [])
+    ? [...(oxlintConfig.overrides ?? [])]
     : [];
 
   // Build a global plugin registry from all configs so that alias resolution
