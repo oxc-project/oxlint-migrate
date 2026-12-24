@@ -16,7 +16,7 @@ import {
 } from './ignorePatterns.js';
 import {
   detectNeededRulesPlugins,
-  mergeRootRules,
+  resolveRuleOrder,
   transformRuleEntry,
 } from './plugins_rules.js';
 import { typeAwareRules } from './generated/rules.js';
@@ -45,7 +45,7 @@ const buildConfig = (
   oxlintConfig?: OxlintConfig,
   options?: Options
 ): OxlintConfig => {
-  if (options?.merge) configs = mergeRootRules(configs, options);
+  if (options?.merge) configs = resolveRuleOrder(configs, options);
   if (oxlintConfig === undefined) {
     // when upgrading and no configuration is found, we use the default configuration from oxlint
     if (options?.merge) {

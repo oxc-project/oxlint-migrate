@@ -1388,7 +1388,6 @@ exports[`many-extends.spec.ts merge > many-extends.spec.ts--merge 1`] = `
       "react/prop-types",
       "react-hooks/config",
       "react-hooks/gating",
-      "react/jsx-uses-react",
       "react/prefer-stateless-function",
     ],
   },

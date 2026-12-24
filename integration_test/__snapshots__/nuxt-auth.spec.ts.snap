@@ -3744,7 +3744,13 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": "error",
+          "prefer-const": [
+            "error",
+            {
+              "destructuring": "all",
+              "ignoreReadBeforeAssign": true,
+            },
+          ],
           "typescript/ban-ts-comment": [
             "error",
             {
