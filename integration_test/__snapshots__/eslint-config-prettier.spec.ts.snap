@@ -103,9 +103,7 @@ exports[`eslint-config-prettier merge > eslint-config-prettier--merge 1`] = `
     "rules": {},
   },
   "skipped": {
-    "js-plugins": [
-      "@babel/object-curly-spacing",
-    ],
+    "js-plugins": [],
     "not-implemented": [],
     "nursery": [],
     "type-aware": [],

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import main from './index.js';
+import type { ESLint } from './types.js';
 import { DefaultReporter } from './reporter.js';
 import globals from 'globals';
 
@@ -54,6 +55,520 @@ describe('main', () => {
         'no-unused-vars': 'error',
       },
     });
+  });
+
+  const unusedVarsOptions = { argsIgnorePattern: '^_' };
+
+  test.each([
+    ['uses a later off', ['error', 'off'], 'off'],
+    ['uses a later error', [0, 2], 'error'],
+    [
+      'keeps options with a severity-only array',
+      [['warn', unusedVarsOptions], [2]],
+      ['error', unusedVarsOptions],
+    ],
+    [
+      'keeps options when a rule is turned back on',
+      [['warn', unusedVarsOptions], 'off', 'error'],
+      ['error', unusedVarsOptions],
+    ],
+    [
+      'keeps options that come with off',
+      [['off', unusedVarsOptions], 'error'],
+      ['error', unusedVarsOptions],
+    ],
+  ] satisfies [string, ESLint.RuleConfig[], ESLint.RuleConfig][])(
+    'merge root rules %s',
+    async (_, values, expected) => {
+      const result = await main(
+        values.map((value) => ({ rules: { 'no-unused-vars': value } })),
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.rules?.['no-unused-vars']).toEqual(expected);
+    }
+  );
+
+  test.each([
+    ['no-unused-vars', '@typescript-eslint/no-unused-vars', 'no-unused-vars'],
+    [
+      'dot-notation',
+      '@typescript-eslint/dot-notation',
+      'typescript/dot-notation',
+    ],
+    [
+      '@typescript-eslint/dot-notation',
+      'dot-notation',
+      'typescript/dot-notation',
+    ],
+  ])(
+    'merge root rules keeps %s on when %s is off',
+    async (active, inactive, outputRule) => {
+      const result = await main(
+        [{ rules: { [inactive]: 'off' } }, { rules: { [active]: 'error' } }],
+        undefined,
+        { merge: true, typeAware: true }
+      );
+
+      expect(result.rules?.[outputRule]).toBe('error');
+    }
+  );
+
+  test('merge root rules keeps the rules of a config that is listed twice', async () => {
+    const shared: ESLint.Config = { rules: { 'no-debugger': 'error' } };
+    const result = await main(
+      [shared, { rules: { eqeqeq: 'error' } }, shared],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.rules).toEqual({ eqeqeq: 'error', 'no-debugger': 'error' });
+  });
+
+  test.each([
+    ['import', 'import-x'],
+    ['import-x', 'import'],
+  ])(
+    'merge root rules keeps a rule on when %s is off for earlier files and %s is on',
+    async (inactive, active) => {
+      const result = await main(
+        [
+          { files: ['**/*.ts'], rules: { [`${inactive}/no-cycle`]: 'off' } },
+          { rules: { [`${active}/no-cycle`]: 'error' } },
+        ],
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.overrides).toBeUndefined();
+      expect(result.rules?.['import/no-cycle']).toBe('error');
+    }
+  );
+
+  test('merge root rules keeps the plugin of each rule', async () => {
+    const result = await main(
+      [
+        {
+          ignores: ['src/**'],
+          plugins: { check: { meta: { name: 'eslint-plugin-mocha' } } },
+          rules: { 'check/max-top-level-suites': 'error' },
+        },
+        {
+          files: ['src/**/*.js'],
+          plugins: { check: { meta: { name: 'eslint-plugin-regexp' } } },
+          rules: { 'check/no-lazy-ends': 'error' },
+        },
+      ],
+      undefined,
+      { merge: true, jsPlugins: true }
+    );
+
+    expect(result.rules).toEqual({ 'mocha/max-top-level-suites': 'error' });
+  });
+
+  test('merge root rules preserves an existing Oxlint value', async () => {
+    const result = await main(
+      [
+        { rules: { '@typescript-eslint/no-unused-vars': 'off' } },
+        { rules: { 'no-unused-vars': 'error' } },
+      ],
+      { rules: { 'no-unused-vars': ['warn', unusedVarsOptions] } },
+      { merge: true }
+    );
+
+    expect(result.rules?.['no-unused-vars']).toEqual([
+      'warn',
+      unusedVarsOptions,
+    ]);
+  });
+
+  test('merge root rules removes a rule from earlier files', async () => {
+    const scoped: ESLint.Config = {
+      files: ['**/*.ts'],
+      rules: { 'prefer-const': 'error' },
+    };
+    const result = await main(
+      [scoped, { rules: { 'prefer-const': 'off' } }],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.overrides).toBeUndefined();
+    expect(scoped.rules).toEqual({ 'prefer-const': 'error' });
+  });
+
+  test('merge root rules removes both names of an earlier files rule', async () => {
+    const result = await main(
+      [
+        {
+          files: ['**/*.ts'],
+          rules: {
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': 'error',
+          },
+        },
+        {
+          rules: {
+            '@typescript-eslint/no-unused-vars': ['error', unusedVarsOptions],
+          },
+        },
+      ],
+      undefined,
+      { merge: true }
+    );
+
+    expect(result.overrides).toBeUndefined();
+    expect(result.rules?.['no-unused-vars']).toEqual([
+      'error',
+      unusedVarsOptions,
+    ]);
+  });
+
+  test.each([
+    ['sets the severity', ['error']],
+    ['turns the rule off and on', ['off', 'error']],
+  ] satisfies [string, ESLint.RuleConfig[]][])(
+    'merge root rules keeps the options of earlier files when a later config %s',
+    async (_, values) => {
+      const result = await main(
+        [
+          {
+            files: ['**/*.js'],
+            rules: { 'no-unused-vars': ['warn', unusedVarsOptions] },
+          },
+          ...values.map((value) => ({ rules: { 'no-unused-vars': value } })),
+        ],
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.overrides).toEqual([
+        {
+          files: ['**/*.js'],
+          rules: { 'no-unused-vars': ['error', unusedVarsOptions] },
+        },
+      ]);
+      expect(result.rules?.['no-unused-vars']).toBe('error');
+    }
+  );
+
+  test.each([
+    ['@typescript-eslint/no-unused-vars', 'no-unused-vars', 'no-unused-vars'],
+    [
+      'dot-notation',
+      '@typescript-eslint/dot-notation',
+      'typescript/dot-notation',
+    ],
+  ])(
+    'merge root rules turns on %s of earlier files when a later config turns on %s',
+    async (inactive, active, outputRule) => {
+      const result = await main(
+        [
+          { files: ['**/*.ts'], rules: { [inactive]: 'off' } },
+          { rules: { [active]: 'error' } },
+        ],
+        undefined,
+        { merge: true, typeAware: true }
+      );
+
+      expect(result.overrides).toBeUndefined();
+      expect(result.rules?.[outputRule]).toBe('error');
+    }
+  );
+
+  test.each([
+    ['is off', ['off']],
+    ['goes on and off', ['error', 'off']],
+  ] satisfies [string, ESLint.RuleConfig[]][])(
+    'merge root rules keeps the core rule of earlier files when the TypeScript rule %s',
+    async (_, values) => {
+      const result = await main(
+        [
+          { files: ['**/*.js'], rules: { 'no-unused-vars': 'error' } },
+          ...values.map((value) => ({
+            rules: { '@typescript-eslint/no-unused-vars': value },
+          })),
+        ],
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.overrides).toEqual([
+        { files: ['**/*.js'], rules: { 'no-unused-vars': 'error' } },
+      ]);
+      expect(result.rules?.['no-unused-vars']).toBe('off');
+    }
+  );
+
+  const ts = ['**/*.ts'];
+  const testTs = ['**/*.test.ts'];
+  const core = 'no-unused-vars';
+  const tsRule = '@typescript-eslint/no-unused-vars';
+
+  test.each([
+    [
+      'uses the stricter of both rules',
+      [
+        { files: ts, rules: { [core]: 'error' } },
+        { rules: { [tsRule]: 'warn' } },
+      ],
+      'warn',
+      [{ files: ts, rules: { [core]: 'error' } }],
+    ],
+    [
+      'uses the TypeScript rule when both are equally strict',
+      [
+        { rules: { [core]: 'off' } },
+        {
+          files: ts,
+          rules: { [core]: 'error', [tsRule]: ['error', unusedVarsOptions] },
+        },
+      ],
+      undefined,
+      [
+        {
+          files: ts,
+          rules: { [core]: ['error', unusedVarsOptions] },
+          plugins: ['typescript'],
+        },
+      ],
+    ],
+    [
+      'uses the rule that is still on',
+      [
+        { rules: { [tsRule]: 'error' } },
+        { files: ts, rules: { [tsRule]: 'off' } },
+        { rules: { [core]: 'warn' } },
+      ],
+      'error',
+      [{ files: ts, rules: { [core]: 'warn' } }],
+    ],
+    [
+      'keeps the core rule on in the same config',
+      [{ files: ts, rules: { [core]: 'error', [tsRule]: 'off' } }],
+      undefined,
+      [{ files: ts, rules: { [core]: 'error' } }],
+    ],
+    [
+      'keeps the TypeScript rule on in a later config with the same files',
+      [
+        { files: ts, rules: { [tsRule]: 'error' } },
+        { files: ts, rules: { [core]: 'off' } },
+      ],
+      undefined,
+      [{ files: ts, rules: { [core]: 'error' }, plugins: ['typescript'] }],
+    ],
+    [
+      'turns the rule off when other files turned off the core rule',
+      [
+        { rules: { [core]: 'error' } },
+        { files: ts, rules: { [core]: 'off', [tsRule]: 'warn' } },
+        { files: testTs, rules: { [tsRule]: 'off' } },
+      ],
+      'error',
+      [
+        { files: ts, rules: { [core]: 'warn' }, plugins: ['typescript'] },
+        { files: testTs, rules: { [core]: 'off' }, plugins: ['typescript'] },
+      ],
+    ],
+    [
+      'keeps the core rule on when only the TypeScript rule is turned off',
+      [
+        { rules: { [core]: 'error' } },
+        { files: ['**/*.js'], rules: { [core]: 'warn' } },
+        { files: ts, rules: { [tsRule]: 'off' } },
+      ],
+      'error',
+      [{ files: ['**/*.js'], rules: { [core]: 'warn' } }],
+    ],
+    [
+      'keeps the options of the last files when a later root config sets the severity',
+      [
+        { rules: { [core]: ['error', unusedVarsOptions] } },
+        { files: ts, rules: { [core]: ['error', { args: 'none' }] } },
+        { files: testTs, rules: { [core]: ['error', unusedVarsOptions] } },
+        { rules: { [core]: 'warn' } },
+      ],
+      ['warn', unusedVarsOptions],
+      [
+        { files: ts, rules: { [core]: ['warn', { args: 'none' }] } },
+        { files: testTs, rules: { [core]: ['warn', unusedVarsOptions] } },
+      ],
+    ],
+    [
+      'uses the values of an earlier config that lists the same files and more',
+      [
+        {
+          files: ['**/*.js', '**/*.ts'],
+          rules: { [core]: 'off', [tsRule]: ['error', unusedVarsOptions] },
+        },
+        { files: ts, rules: { [core]: 'off', [tsRule]: 'warn' } },
+      ],
+      undefined,
+      [
+        {
+          files: ['**/*.js', '**/*.ts'],
+          rules: { [core]: ['error', unusedVarsOptions] },
+          plugins: ['typescript'],
+        },
+        {
+          files: ts,
+          rules: { [core]: ['warn', unusedVarsOptions] },
+          plugins: ['typescript'],
+        },
+      ],
+    ],
+    [
+      'keeps the root options when only the severity changes',
+      [
+        { rules: { [core]: ['error', unusedVarsOptions] } },
+        { files: ts, rules: { [core]: 'warn' } },
+      ],
+      ['error', unusedVarsOptions],
+      [{ files: ts, rules: { [core]: ['warn', unusedVarsOptions] } }],
+    ],
+    [
+      'drops the core rule and its options when a later root config turns it off',
+      [
+        { files: ts, rules: { [tsRule]: 'error' } },
+        { files: testTs, rules: { [core]: ['error', unusedVarsOptions] } },
+        { rules: { [core]: 'off' } },
+      ],
+      undefined,
+      [{ files: ts, rules: { [core]: 'error' }, plugins: ['typescript'] }],
+    ],
+    [
+      'keeps the core rule on when an earlier config with other files sets it',
+      [
+        { rules: { [core]: 'error', [tsRule]: 'warn' } },
+        { files: ts, rules: { [core]: 'warn' } },
+        { files: ['**/*.js'], rules: { [tsRule]: 'off' } },
+      ],
+      'error',
+      [
+        { files: ts, rules: { [core]: 'warn' } },
+        { files: ['**/*.js'], rules: { [core]: 'error' } },
+      ],
+    ],
+    [
+      'ignores earlier files when a root config sets the other rule',
+      [
+        { rules: { [core]: 'error' } },
+        { files: ts, rules: { [core]: 'off' } },
+        { rules: { [tsRule]: 'warn' } },
+      ],
+      'error',
+      [{ files: ts, rules: { [core]: 'warn' }, plugins: ['typescript'] }],
+    ],
+    [
+      'uses the value of earlier files when the core rule goes on and off',
+      [
+        { rules: { [tsRule]: 'error' } },
+        { files: ts, rules: { [core]: 'warn' } },
+        { files: ['**/*.js', '**/*.ts'], rules: { [tsRule]: 'warn' } },
+        { files: ts, rules: { [core]: 'off' } },
+      ],
+      'error',
+      [{ files: ['**/*.js', '**/*.ts'], rules: { [core]: 'warn' } }],
+    ],
+  ] satisfies [string, ESLint.Config[], unknown, unknown[]][])(
+    'merge rules of files %s',
+    async (_, configs, rule, overrides) => {
+      // Without the default category, all rules stay in the output.
+      const result = await main(
+        configs,
+        { categories: { correctness: 'off' } },
+        { merge: true }
+      );
+
+      expect(result.rules?.[core]).toEqual(rule);
+      expect(result.overrides).toEqual(overrides);
+    }
+  );
+
+  test.each([
+    ['keeps the rule of earlier files', undefined, 'error'],
+    ['turns off the rule of files in the same directory', 'legacy', 'off'],
+  ])(
+    'merge %s when a later config has a `basePath`',
+    async (_, basePath, severity) => {
+      const result = await main(
+        [
+          { basePath, files: ts, rules: { eqeqeq: 'error' } },
+          { basePath: 'legacy', rules: { eqeqeq: 'off' } },
+        ],
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.overrides?.[0].rules?.eqeqeq ?? 'off').toBe(severity);
+    }
+  );
+
+  test.each([
+    ['a string', { files: '**/*.ts' as unknown as string[] }],
+    ['a nested array', { files: [ts] }],
+    ['empty `ignores`', { files: ts, ignores: [] }],
+  ])(
+    'merge keeps the options of the same files written with %s',
+    async (_, sameFiles) => {
+      const result = await main(
+        [
+          { ...sameFiles, rules: { eqeqeq: ['error', 'smart'] } },
+          { files: ts, rules: { eqeqeq: 'warn' } },
+        ],
+        undefined,
+        { merge: true }
+      );
+
+      expect(result.overrides?.at(-1)).toEqual({
+        files: ts,
+        rules: { eqeqeq: ['warn', 'smart'] },
+      });
+    }
+  );
+
+  test('merge rules of files keeps a type-aware rule on when its core rule is off', async () => {
+    const result = await main(
+      [
+        {
+          files: ts,
+          rules: {
+            'dot-notation': 'off',
+            '@typescript-eslint/dot-notation': 'error',
+          },
+        },
+      ],
+      undefined,
+      { merge: true, typeAware: true }
+    );
+
+    expect(result.overrides?.[0].rules).toEqual({
+      'typescript/dot-notation': 'error',
+    });
+  });
+
+  test('merge applies later configs with the same files when the Oxlint config has overrides', async () => {
+    const files = ['**/*.ts'];
+    const result = await main(
+      [
+        { files, rules: { 'no-unused-vars': 'error' } },
+        {
+          files,
+          rules: {
+            'no-unused-vars': 'off',
+            '@typescript-eslint/no-unused-vars': 'error',
+          },
+        },
+        { rules: { '@typescript-eslint/no-unused-vars': 'off' } },
+      ],
+      { overrides: [] },
+      { merge: true }
+    );
+
+    expect(result.overrides).toBeUndefined();
+    expect(result.rules?.['no-unused-vars']).toBe('off');
   });
 
   test('2 basic configs', async () => {
