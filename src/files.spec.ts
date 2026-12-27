@@ -113,10 +113,24 @@ describe('processConfigFiles', () => {
 
   describe('extglob patterns', () => {
     test.each([
-      ['?(pattern)', '**/*.?(js|ts)'],
+      ['**/*.?([cm])[jt]s?(x)', '**/*.{,[cm]}[jt]s{,x}'],
+      ['**/*.stories.@(ts|tsx)', '**/*.stories.{ts,tsx}'],
+      [
+        'src/@(client|server)/?(index|main).ts',
+        'src/{client,server}/{,index,main}.ts',
+      ],
+      ['**/@([|]).ts', '**/{[|]}.ts'],
+      ['**/literal|pipe/@(js|ts)', '**/literal|pipe/{js,ts}'],
+    ])('rewrites %s as %s', (pattern, expected) => {
+      const reporter = new DefaultReporter();
+
+      expect(processConfigFiles([pattern], reporter)).toStrictEqual([expected]);
+      expect(reporter.getWarnings()).toHaveLength(0);
+    });
+
+    test.each([
       ['*(pattern)', '**/*.*(js|ts)'],
       ['+(pattern)', '**/*.+(js|ts)'],
-      ['@(pattern)', '**/*.@(js|ts)'],
       ['!(pattern)', '**/*.!(js|ts)'],
     ])('warns about %s extglob pattern', (title, pattern) => {
       const reporter = new DefaultReporter();
@@ -131,7 +145,7 @@ describe('processConfigFiles', () => {
       expect(reports[0]).toContain(pattern);
     });
 
-    test('warns about multiple extglob patterns', () => {
+    test('rewrites supported extglobs and warns about unsupported ones', () => {
       const reporter = new DefaultReporter();
 
       const result = processConfigFiles(
@@ -139,13 +153,11 @@ describe('processConfigFiles', () => {
         reporter
       );
 
-      expect(result).toStrictEqual([]);
+      expect(result).toStrictEqual(['**/*.{,js,ts}', '*.{jpg,png}']);
 
       const reports = reporter.getWarnings();
-      expect(reports).toHaveLength(3);
-      expect(reports[0]).toContain('**/*.?(js|ts)');
-      expect(reports[1]).toContain('src/+(a|b).ts');
-      expect(reports[2]).toContain('*.@(jpg|png)');
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toContain('src/+(a|b).ts');
     });
 
     test('does not warn about regular glob patterns', () => {

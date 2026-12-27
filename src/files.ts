@@ -4,6 +4,11 @@ import type { Reporter } from './types.js';
 const extensionGlob =
   /^((?:[\w@.*/-]|\{[\w-]+(?:,[\w-]+)+\})+)\.([\w-]+|\{[\w-]+(?:,[\w-]+)+\})$/;
 
+// Match escaped characters and character classes so they are preserved, or a
+// non-nested optional (`?()`) or required (`@()`) extglob. It deliberately
+// excludes `*()`, `+()`, and `!()` extglobs, which cannot be brace-expanded.
+const rewritableExtglob = /\\.|\[[^\]]*]|([?@])\(([^()]*)\)/g;
+
 function intersectFilePatterns(patterns: unknown[]): string[] | undefined {
   if (patterns.length !== 2) return undefined;
   const [first, second] = patterns;
@@ -30,11 +35,38 @@ function intersectFilePatterns(patterns: unknown[]): string[] | undefined {
 }
 
 /**
+ * Rewrite extglob operators which have an equivalent brace expansion in Oxlint.
+ *
+ * `?(...)` is an optional choice, represented by an empty first brace choice,
+ * and `@(...)` is a required choice. The remaining extglob operators have no
+ * equivalent brace expansion and are left in the pattern for the caller to
+ * report as unsupported.
+ */
+function rewriteExtglobPattern(pattern: string): string {
+  let rewritten = pattern;
+  let previous: string;
+
+  do {
+    previous = rewritten;
+    rewritten = rewritten.replace(
+      rewritableExtglob,
+      (match, operator?: string, choices?: string) => {
+        if (!operator || choices === undefined) return match;
+
+        const braceChoices = choices.replace(/\[[^\]]*]|\|/g, (choice) =>
+          choice === '|' ? ',' : choice
+        );
+        return operator === '?' ? `{,${braceChoices}}` : `{${braceChoices}}`;
+      }
+    );
+  } while (rewritten !== previous);
+
+  return rewritten;
+}
+
+/**
  * Check if a glob pattern contains extglob patterns.
  * Extglob patterns are: ?(pattern), *(pattern), +(pattern), @(pattern), !(pattern)
- *
- * @param pattern - The glob pattern to check
- * @returns true if the pattern contains extglob patterns
  */
 function hasExtglobPattern(pattern: string): boolean {
   // Match extglob patterns: ?(, *(, +(, @(, !(
@@ -43,7 +75,8 @@ function hasExtglobPattern(pattern: string): boolean {
 /**
  * Convert ESLint config files to Oxlint patterns, reducing AND patterns
  * when a glob only restricts the other pattern's extensions.
- * Also warns about extglob patterns which are not supported in oxlint overrides.
+ * Rewrites optional and required extglobs to brace expansions, and warns about
+ * unsupported extglob patterns.
  *
  * @param files - The files field from ESLint config (can be string, array of strings, or array with nested arrays)
  * @param reporter - Optional reporter to report unsupported AND patterns, extglob patterns, and non-string matchers
@@ -77,6 +110,7 @@ export function processConfigFiles(
           continue;
         }
         uniquePatterns.length = 0;
+        // intersection currently only returns one entry at max
         uniquePatterns.push(...intersection);
       } else {
         reporter?.addWarning(
@@ -86,11 +120,16 @@ export function processConfigFiles(
       }
     }
 
+    if (uniquePatterns.length === 0) {
+      continue;
+    }
+
     // Validate and process the single pattern
     const pattern = uniquePatterns[0];
     if (typeof pattern === 'string') {
-      if (!hasExtglobPattern(pattern)) {
-        simpleFiles.push(pattern);
+      const rewrittenPattern = rewriteExtglobPattern(pattern);
+      if (!hasExtglobPattern(rewrittenPattern)) {
+        simpleFiles.push(rewrittenPattern);
       } else {
         reporter?.addWarning(
           `Extglob patterns are not supported: "${pattern}".`
