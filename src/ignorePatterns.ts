@@ -1,18 +1,44 @@
-import type { ESLint, Options, OxlintConfigOrOverride } from './types.js';
+import type {
+  ESLint,
+  Options,
+  OxlintConfig,
+  OxlintConfigOverride,
+} from './types.js';
 
-export const transformIgnorePatterns = (
+/**
+ * Convert the `ignores` of an ESLint config that has `files` into the
+ * `excludeFiles` of the matching oxlint override.
+ *
+ * Negated patterns (`!pattern`) re-include files in ESLint. `excludeFiles`
+ * has no equivalent, so the whole list is skipped rather than excluding more
+ * files than the ESLint config does.
+ */
+export const transformOverrideIgnores = (
   eslintConfig: ESLint.Config,
-  targetConfig: OxlintConfigOrOverride,
+  targetConfig: OxlintConfigOverride,
   options?: Options
-) => {
-  if (eslintConfig.ignores === undefined) {
+): void => {
+  const { ignores } = eslintConfig;
+
+  if (ignores === undefined || ignores.length === 0) {
     return;
   }
 
-  if ('files' in targetConfig) {
+  if (ignores.some((pattern) => pattern.startsWith('!'))) {
     options?.reporter?.addWarning(
-      'ignore list inside overrides is not supported'
+      `negated patterns in an override ignore list are not supported: ${JSON.stringify(ignores)}`
     );
+    return;
+  }
+
+  targetConfig.excludeFiles = [...new Set(ignores)];
+};
+
+export const transformIgnorePatterns = (
+  eslintConfig: ESLint.Config,
+  targetConfig: OxlintConfig
+): void => {
+  if (eslintConfig.ignores === undefined) {
     return;
   }
 

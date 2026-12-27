@@ -1,5 +1,34 @@
 import type { Reporter } from './types.js';
 
+// Match a simple glob path with literal brace choices and a literal extension or extension list.
+const extensionGlob =
+  /^((?:[\w@.*/-]|\{[\w-]+(?:,[\w-]+)+\})+)\.([\w-]+|\{[\w-]+(?:,[\w-]+)+\})$/;
+
+function intersectFilePatterns(patterns: unknown[]): string[] | undefined {
+  if (patterns.length !== 2) return undefined;
+  const [first, second] = patterns;
+  if (typeof first !== 'string' || typeof second !== 'string') return undefined;
+
+  const left = extensionGlob.exec(first);
+  const right = extensionGlob.exec(second);
+  if (!left || !right) return undefined;
+  const [filter, scoped] = left[1] === '**/*' ? [left, right] : [right, left];
+  if (filter[1] !== '**/*') return undefined;
+  const stem = scoped[1];
+
+  const extensions = (suffix: string) => suffix.replace(/[{}]/g, '').split(',');
+  const allowed = new Set(extensions(filter[2]));
+  const shared = extensions(scoped[2]).filter((ext) => allowed.has(ext));
+  // This is a valid, but impossible, conjunction rather than an unsupported
+  // pattern. Return an empty result so callers can omit it without warning.
+  if (shared.length === 0) return [];
+
+  const suffix = shared.length === 1 ? shared[0] : `{${shared.join(',')}}`;
+  // Oxlint matches bare file names at any depth, so anchor root-only patterns.
+  const path = stem.includes('/') ? stem : `./${stem}`;
+  return [`${path}.${suffix}`];
+}
+
 /**
  * Check if a glob pattern contains extglob patterns.
  * Extglob patterns are: ?(pattern), *(pattern), +(pattern), @(pattern), !(pattern)
@@ -11,10 +40,9 @@ function hasExtglobPattern(pattern: string): boolean {
   // Match extglob patterns: ?(, *(, +(, @(, !(
   return /[?*+@!]\([^)]*\)/.test(pattern);
 }
-
 /**
- * Process ESLint config files field, separating simple string patterns
- * from nested arrays (AND glob patterns which are unsupported in oxlint).
+ * Convert ESLint config files to Oxlint patterns, reducing AND patterns
+ * when a glob only restricts the other pattern's extensions.
  * Also warns about extglob patterns which are not supported in oxlint overrides.
  *
  * @param files - The files field from ESLint config (can be string, array of strings, or array with nested arrays)
@@ -43,10 +71,19 @@ export function processConfigFiles(
 
     // Check for AND patterns (multiple distinct patterns in a nested array)
     if (Array.isArray(file) && uniquePatterns.length > 1) {
-      reporter?.addWarning(
-        `ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ${JSON.stringify(file)}`
-      );
-      continue;
+      const intersection = intersectFilePatterns(file);
+      if (intersection !== undefined) {
+        if (intersection.length === 0) {
+          continue;
+        }
+        uniquePatterns.length = 0;
+        uniquePatterns.push(...intersection);
+      } else {
+        reporter?.addWarning(
+          `ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ${JSON.stringify(file)}`
+        );
+        continue;
+      }
     }
 
     // Validate and process the single pattern
