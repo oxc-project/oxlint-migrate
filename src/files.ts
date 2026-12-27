@@ -1,6 +1,13 @@
 import type { Reporter } from './types.js';
 
-// Match a simple glob path with literal brace choices and a literal extension or extension list.
+// Splits a glob at its last dot into a path and its extensions.
+// The path is plain text, `*` and brace lists. The extensions are one name or a brace list.
+//
+// `**/*.ts`                  -> `**/*` and `ts`
+// `**/*.d.ts`                -> `**/*.d` and `ts`
+// `src/{app,lib}/*.{ts,tsx}` -> `src/{app,lib}/*` and `{ts,tsx}`
+//
+// Not matched: `src/**` (no extension), `**/*.[jt]s`, `**/*.?(c)ts`, `!**/*.ts`
 const extensionGlob =
   /^((?:[\w@.*/-]|\{[\w-]+(?:,[\w-]+)+\})+)\.([\w-]+|\{[\w-]+(?:,[\w-]+)+\})$/;
 
@@ -19,6 +26,8 @@ function intersectFilePatterns(patterns: unknown[]): string[] | undefined {
   const extensions = (suffix: string) => suffix.replace(/[{}]/g, '').split(',');
   const allowed = new Set(extensions(filter[2]));
   const shared = extensions(scoped[2]).filter((ext) => allowed.has(ext));
+  // the pattern combined can not match any file, so no rules are applied
+  // skip the entry, instead of reporting later an AND glob warning
   if (shared.length === 0) return [];
 
   const suffix = shared.length === 1 ? shared[0] : `{${shared.join(',')}}`;
