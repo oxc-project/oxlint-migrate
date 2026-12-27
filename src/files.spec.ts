@@ -15,43 +15,52 @@ describe('processConfigFiles', () => {
     expect(result).toStrictEqual(['**/*.js', '**/*.ts']);
   });
 
-  test('separates nested arrays from simple strings and reports them', () => {
+  test.each([
+    [['src/**/*.{ts,tsx}', '**/*.ts'], 'src/**/*.ts'],
+    [['**/*.{ts,tsx}', '**/*.{js,ts,jsx,tsx}'], '**/*.{ts,tsx}'],
+    [['**/*.{js,ts}', 'test/**/spec.{cjs,ts,js}'], 'test/**/spec.{ts,js}'],
+    [['**/*.ts', 'scripts/release.ts'], 'scripts/release.ts'],
+    [['**/*.ts', 'index.ts'], './index.ts'],
+    [['*.{ts,tsx}', '**/*.ts'], './*.ts'],
+    [
+      ['./src/{client,server}/**/*.{ts,ts,tsx}', '**/*.ts'],
+      './src/{client,server}/**/*.{ts,ts}',
+    ],
+  ])('intersects %j as %s', (patterns, expected) => {
     const reporter = new DefaultReporter();
 
-    const result = processConfigFiles(
-      [
-        ['**/*.ts', '**/*.tsx'], // AND pattern - unsupported
-        '**/*.js', // Simple pattern - supported
-      ],
-      reporter
-    );
-
-    expect(result).toStrictEqual(['**/*.js']);
-
-    const reports = reporter.getWarnings();
-    expect(reports).toHaveLength(1);
-    expect(reports[0]).toContain('AND glob patterns');
-    expect(reports[0]).toContain('nested arrays');
-    expect(reports[0]).toContain('**/*.ts');
+    expect(processConfigFiles([patterns], reporter)).toStrictEqual([expected]);
+    expect(reporter.getWarnings()).toHaveLength(0);
   });
 
-  test('returns empty array when all files are nested arrays', () => {
+  test('drops an empty extension intersection without reporting it', () => {
     const reporter = new DefaultReporter();
 
-    const result = processConfigFiles(
-      [
-        ['**/*.ts', '**/*.tsx'],
-        ['**/*.js', '**/*.jsx'],
-      ],
-      reporter
-    );
+    expect(
+      processConfigFiles([['src/**/*.ts', '**/*.js'], '**/*.vue'], reporter)
+    ).toStrictEqual(['**/*.vue']);
+    expect(reporter.getWarnings()).toHaveLength(0);
+  });
 
-    expect(result).toStrictEqual([]);
+  test('reports nested arrays that cannot be reduced', () => {
+    const reporter = new DefaultReporter();
+    const patterns = [
+      ['src/**/*.ts', 'test/**/*.ts'],
+      ['src/**/*.ts', './**/*.ts'],
+      ['**/*.js', 'src/**/*.j?s'],
+      ['**/*.ts', './!src/**/*.ts'],
+      ['**/*.ts', 'src/?.ts'],
+      ['**/*.ts', '**/*.{ts,tsx}', 'src/**/*.ts'],
+      ['**/*.ts', 'src/**/*.ts', '**/*.ts'],
+    ];
+
+    expect(processConfigFiles(patterns, reporter)).toStrictEqual([]);
 
     const reports = reporter.getWarnings();
-    expect(reports).toHaveLength(2);
-    expect(reports[0]).toContain('AND glob patterns');
-    expect(reports[1]).toContain('AND glob patterns');
+    expect(reports).toHaveLength(patterns.length);
+    for (const [index, pattern] of patterns.entries()) {
+      expect(reports[index]).toContain(JSON.stringify(pattern));
+    }
   });
 
   test('handles multiple nested arrays correctly', () => {
@@ -59,9 +68,9 @@ describe('processConfigFiles', () => {
 
     const result = processConfigFiles(
       [
-        ['**/*.ts', '**/*.tsx'],
+        ['src/**/*.ts', 'test/**/*.ts'],
         '**/*.js',
-        ['**/*.mjs', '**/*.cjs'],
+        ['**/*.mjs', 'src/**/*.?(c)js'],
         ['**/*.vue', '**/*.vue'],
         '**/*.jsx',
       ],
@@ -72,8 +81,10 @@ describe('processConfigFiles', () => {
 
     const reports = reporter.getWarnings();
     expect(reports).toHaveLength(2);
-    expect(reports[0]).toContain('**/*.ts');
-    expect(reports[1]).toContain('**/*.mjs');
+    expect(reports[0]).toContain('AND glob patterns');
+    expect(reports[0]).toContain('nested arrays');
+    expect(reports[0]).toContain('src/**/*.ts');
+    expect(reports[1]).toContain('src/**/*.?(c)js');
   });
 
   test('does not report when no nested arrays present', () => {
