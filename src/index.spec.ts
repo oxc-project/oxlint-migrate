@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { defineConfig } from 'eslint/config';
 import main from './index.js';
 import type { ESLint } from './types.js';
 import { DefaultReporter } from './reporter.js';
@@ -1248,6 +1249,27 @@ describe('main', () => {
     ]);
     expect(reporter.getWarnings()).toStrictEqual([
       'negated patterns in an override ignore list are not supported: ["src/ui/**","!src/ui/keep.ts"]',
+    ]);
+  });
+
+  test('keeps extended rules for intersecting file globs', async () => {
+    const result = await main(
+      defineConfig([
+        { rules: { 'no-undef': 'error' } },
+        {
+          files: ['**/*.{ts,tsx}'],
+          extends: [{ files: ['**/*.ts'], rules: { 'no-undef': 'off' } }],
+        },
+      ]),
+      undefined,
+      { withNursery: true }
+    );
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['**/*.ts'],
+        rules: { 'no-undef': 'off' },
+      },
     ]);
   });
 });
