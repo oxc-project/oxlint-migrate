@@ -4,10 +4,24 @@ import type { Reporter } from './types.js';
 const extensionGlob =
   /^((?:[\w@.*/-]|\{[\w-]+(?:,[\w-]+)+\})+)\.([\w-]+|\{[\w-]+(?:,[\w-]+)+\})$/;
 
-// Match escaped characters and character classes so they are preserved, or a
-// non-nested optional (`?()`) or required (`@()`) extglob. It deliberately
-// excludes `*()`, `+()`, and `!()` extglobs, which cannot be brace-expanded.
-const rewritableExtglob = /\\.|\[[^\]]*]|([?@])\(([^()]*)\)/g;
+// Match escaped characters and complete character classes so they are
+// preserved, or a non-nested optional (`?()`) or required (`@()`) extglob.
+// Its body also accepts escaped characters and complete character classes,
+// which may contain parentheses. It deliberately excludes `*()`, `+()`, and
+// `!()` extglobs, which cannot be brace-expanded.
+const rewritableExtglob =
+  /\\.|\[(?:\\.|[^\]])*]|([?@])\(((?:\\.|\[(?:\\.|[^\]])*]|[^()[\\])*)\)/g;
+
+// Match tokens in an extglob body which must retain their literal meaning when
+// moved into a brace expansion: escaped characters, character classes, and
+// existing brace groups. The remaining `|` and `,` tokens are separators and
+// literal commas, respectively.
+const extglobChoiceToken = /\\.|\[(?:\\.|[^\]])*]|\{(?:\\.|[^{}])*}|[|,]/g;
+
+// Match syntax which can contain extglob-looking text without being an
+// extglob itself. Replacing it with a sentinel prevents adjacent characters
+// from being joined into a false positive.
+const ignoredExtglobSyntax = /\\.|\[(?:\\.|[^\]])*]/g;
 
 function intersectFilePatterns(patterns: unknown[]): string[] | undefined {
   if (patterns.length !== 2) return undefined;
@@ -53,9 +67,11 @@ function rewriteExtglobPattern(pattern: string): string {
       (match, operator?: string, choices?: string) => {
         if (!operator || choices === undefined) return match;
 
-        const braceChoices = choices.replace(/\[[^\]]*]|\|/g, (choice) =>
-          choice === '|' ? ',' : choice
-        );
+        const braceChoices = choices.replace(extglobChoiceToken, (choice) => {
+          if (choice === '|') return ',';
+          if (choice === ',') return '\\,';
+          return choice;
+        });
         return operator === '?' ? `{,${braceChoices}}` : `{${braceChoices}}`;
       }
     );
@@ -68,9 +84,9 @@ function rewriteExtglobPattern(pattern: string): string {
  * Check if a glob pattern contains extglob patterns.
  * Extglob patterns are: ?(pattern), *(pattern), +(pattern), @(pattern), !(pattern)
  */
-function hasExtglobPattern(pattern: string): boolean {
+function hasUnsupportedExtglobPattern(pattern: string): boolean {
   // Match extglob patterns: ?(, *(, +(, @(, !(
-  return /[?*+@!]\([^)]*\)/.test(pattern);
+  return /[?*+@!]\([^)]*\)/.test(pattern.replace(ignoredExtglobSyntax, '_'));
 }
 /**
  * Convert ESLint config files to Oxlint patterns, reducing AND patterns
@@ -128,7 +144,7 @@ export function processConfigFiles(
     const pattern = uniquePatterns[0];
     if (typeof pattern === 'string') {
       const rewrittenPattern = rewriteExtglobPattern(pattern);
-      if (!hasExtglobPattern(rewrittenPattern)) {
+      if (!hasUnsupportedExtglobPattern(rewrittenPattern)) {
         simpleFiles.push(rewrittenPattern);
       } else {
         reporter?.addWarning(

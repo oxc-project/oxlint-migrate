@@ -120,6 +120,10 @@ describe('processConfigFiles', () => {
         'src/{client,server}/{,index,main}.ts',
       ],
       ['**/@([|]).ts', '**/{[|]}.ts'],
+      ['**/@([)]|foo).ts', '**/{[)],foo}.ts'],
+      ['**/@(foo\\|bar|baz).ts', '**/{foo\\|bar,baz}.ts'],
+      ['**/@(foo,bar|baz).ts', '**/{foo\\,bar,baz}.ts'],
+      ['**/@(foo{a,b}|baz).ts', '**/{foo{a,b},baz}.ts'],
       ['**/literal|pipe/@(js|ts)', '**/literal|pipe/{js,ts}'],
     ])('rewrites %s as %s', (pattern, expected) => {
       const reporter = new DefaultReporter();
@@ -132,6 +136,7 @@ describe('processConfigFiles', () => {
       ['*(pattern)', '**/*.*(js|ts)'],
       ['+(pattern)', '**/*.+(js|ts)'],
       ['!(pattern)', '**/*.!(js|ts)'],
+      ['incomplete character class', '**/@([foo).ts'],
     ])('warns about %s extglob pattern', (title, pattern) => {
       const reporter = new DefaultReporter();
 
@@ -174,6 +179,14 @@ describe('processConfigFiles', () => {
         .getWarnings()
         .filter((w) => w.includes('Extglob'));
       expect(extglobWarnings).toHaveLength(0);
+    });
+
+    test('retains extglob-like text in character classes and escaped tokens', () => {
+      const reporter = new DefaultReporter();
+      const patterns = ['src/[@()]/index.ts', 'src/\\@().ts'];
+
+      expect(processConfigFiles(patterns, reporter)).toStrictEqual(patterns);
+      expect(reporter.getWarnings()).toHaveLength(0);
     });
   });
 });
