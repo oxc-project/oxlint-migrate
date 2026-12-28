@@ -209,7 +209,7 @@ describe('main', () => {
       },
       overrides: [
         {
-          files: ['*.ts'],
+          files: ['./*.ts'],
           rules: {
             'no-loss-of-precision': 'error',
           },
@@ -609,7 +609,7 @@ describe('main', () => {
       },
       overrides: [
         {
-          files: ['*.ts'],
+          files: ['./*.ts'],
           plugins: ['typescript'],
           rules: {
             'typescript/no-floating-promises': 'error',

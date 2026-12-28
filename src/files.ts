@@ -88,6 +88,13 @@ function hasUnsupportedExtglobPattern(pattern: string): boolean {
   // Match extglob patterns: ?(, *(, +(, @(, !(
   return /[?*+@!]\([^)]*\)/.test(pattern.replace(ignoredExtglobSyntax, '_'));
 }
+
+// ESLint treats patterns without a slash as root-only, whereas Oxlint matches
+// bare file names at any depth. Prefix root-only patterns to preserve ESLint's
+// matching behavior.
+function anchorRootOnlyPattern(pattern: string): string {
+  return pattern.includes('/') ? pattern : `./${pattern}`;
+}
 /**
  * Convert ESLint config files to Oxlint patterns, reducing AND patterns
  * when a glob only restricts the other pattern's extensions.
@@ -145,7 +152,7 @@ export function processConfigFiles(
     if (typeof pattern === 'string') {
       const rewrittenPattern = rewriteExtglobPattern(pattern);
       if (!hasUnsupportedExtglobPattern(rewrittenPattern)) {
-        simpleFiles.push(rewrittenPattern);
+        simpleFiles.push(anchorRootOnlyPattern(rewrittenPattern));
       } else {
         reporter?.addWarning(
           `Extglob patterns are not supported: "${pattern}".`

@@ -15,6 +15,13 @@ describe('processConfigFiles', () => {
     expect(result).toStrictEqual(['**/*.js', '**/*.ts']);
   });
 
+  test('anchors root-only patterns', () => {
+    expect(processConfigFiles(['*.ts', '*.@(ts|tsx)'])).toStrictEqual([
+      './*.ts',
+      './*.{ts,tsx}',
+    ]);
+  });
+
   test.each([
     [['src/**/*.{ts,tsx}', '**/*.ts'], 'src/**/*.ts'],
     [['**/*.{ts,tsx}', '**/*.{js,ts,jsx,tsx}'], '**/*.{ts,tsx}'],
@@ -158,7 +165,7 @@ describe('processConfigFiles', () => {
         reporter
       );
 
-      expect(result).toStrictEqual(['**/*.{,js,ts}', '*.{jpg,png}']);
+      expect(result).toStrictEqual(['**/*.{,js,ts}', './*.{jpg,png}']);
 
       const reports = reporter.getWarnings();
       expect(reports).toHaveLength(1);
@@ -173,7 +180,7 @@ describe('processConfigFiles', () => {
         reporter
       );
 
-      expect(result).toStrictEqual(['**/*.js', 'src/*.ts', '*.json']);
+      expect(result).toStrictEqual(['**/*.js', 'src/*.ts', './*.json']);
 
       const extglobWarnings = reporter
         .getWarnings()

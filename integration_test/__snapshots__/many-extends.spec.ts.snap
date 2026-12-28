@@ -17,7 +17,7 @@ exports[`many-extends.spec.ts > many-extends.spec.ts 1`] = `
           "node": true,
         },
         "files": [
-          "foo.js",
+          "./foo.js",
         ],
         "rules": {
           "import/no-commonjs": "off",
@@ -376,7 +376,7 @@ exports[`many-extends.spec.ts --js-plugins > many-extends.spec.ts--js-plugins 1`
           "node": true,
         },
         "files": [
-          "foo.js",
+          "./foo.js",
         ],
         "rules": {
           "import/no-commonjs": "off",
@@ -738,7 +738,7 @@ exports[`many-extends.spec.ts --type-aware > many-extends.spec.ts--type-aware 1`
           "node": true,
         },
         "files": [
-          "foo.js",
+          "./foo.js",
         ],
         "rules": {
           "import/no-commonjs": "off",
@@ -1119,7 +1119,7 @@ exports[`many-extends.spec.ts merge > many-extends.spec.ts--merge 1`] = `
           "node": true,
         },
         "files": [
-          "foo.js",
+          "./foo.js",
         ],
         "rules": {
           "import/no-commonjs": "off",
