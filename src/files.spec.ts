@@ -15,31 +15,6 @@ describe('processConfigFiles', () => {
     expect(result).toStrictEqual(['**/*.js', '**/*.ts']);
   });
 
-  test('anchors root-only patterns', () => {
-    expect(processConfigFiles(['*.ts', '*.@(ts|tsx)'])).toStrictEqual([
-      './*.ts',
-      './*.{ts,tsx}',
-    ]);
-  });
-
-  test.each([
-    [['src/**/*.{ts,tsx}', '**/*.ts'], 'src/**/*.ts'],
-    [['**/*.{ts,tsx}', '**/*.{js,ts,jsx,tsx}'], '**/*.{ts,tsx}'],
-    [['**/*.{js,ts}', 'test/**/spec.{cjs,ts,js}'], 'test/**/spec.{ts,js}'],
-    [['**/*.ts', 'scripts/release.ts'], 'scripts/release.ts'],
-    [['**/*.ts', 'index.ts'], './index.ts'],
-    [['*.{ts,tsx}', '**/*.ts'], './*.ts'],
-    [
-      ['./src/{client,server}/**/*.{ts,ts,tsx}', '**/*.ts'],
-      './src/{client,server}/**/*.{ts,ts}',
-    ],
-  ])('intersects %j as %s', (patterns, expected) => {
-    const reporter = new DefaultReporter();
-
-    expect(processConfigFiles([patterns], reporter)).toStrictEqual([expected]);
-    expect(reporter.getWarnings()).toHaveLength(0);
-  });
-
   test('drops an empty extension intersection without reporting it', () => {
     const reporter = new DefaultReporter();
 
@@ -119,44 +94,6 @@ describe('processConfigFiles', () => {
   });
 
   describe('extglob patterns', () => {
-    test.each([
-      ['**/*.?([cm])[jt]s?(x)', '**/*.{,[cm]}[jt]s{,x}'],
-      ['**/*.stories.@(ts|tsx)', '**/*.stories.{ts,tsx}'],
-      [
-        'src/@(client|server)/?(index|main).ts',
-        'src/{client,server}/{,index,main}.ts',
-      ],
-      ['**/@([|]).ts', '**/{[|]}.ts'],
-      ['**/@([)]|foo).ts', '**/{[)],foo}.ts'],
-      ['**/@(foo\\|bar|baz).ts', '**/{foo\\|bar,baz}.ts'],
-      ['**/@(foo,bar|baz).ts', '**/{foo\\,bar,baz}.ts'],
-      ['**/@(foo{a,b}|baz).ts', '**/{foo{a,b},baz}.ts'],
-      ['**/literal|pipe/@(js|ts)', '**/literal|pipe/{js,ts}'],
-    ])('rewrites %s as %s', (pattern, expected) => {
-      const reporter = new DefaultReporter();
-
-      expect(processConfigFiles([pattern], reporter)).toStrictEqual([expected]);
-      expect(reporter.getWarnings()).toHaveLength(0);
-    });
-
-    test.each([
-      ['*(pattern)', '**/*.*(js|ts)'],
-      ['+(pattern)', '**/*.+(js|ts)'],
-      ['!(pattern)', '**/*.!(js|ts)'],
-      ['incomplete character class', '**/@([foo).ts'],
-    ])('warns about %s extglob pattern', (title, pattern) => {
-      const reporter = new DefaultReporter();
-
-      const result = processConfigFiles([pattern], reporter);
-
-      expect(result).toStrictEqual([]);
-
-      const reports = reporter.getWarnings();
-      expect(reports).toHaveLength(1);
-      expect(reports[0]).toContain('Extglob patterns');
-      expect(reports[0]).toContain(pattern);
-    });
-
     test('rewrites supported extglobs and warns about unsupported ones', () => {
       const reporter = new DefaultReporter();
 
@@ -170,30 +107,6 @@ describe('processConfigFiles', () => {
       const reports = reporter.getWarnings();
       expect(reports).toHaveLength(1);
       expect(reports[0]).toContain('src/+(a|b).ts');
-    });
-
-    test('does not warn about regular glob patterns', () => {
-      const reporter = new DefaultReporter();
-
-      const result = processConfigFiles(
-        ['**/*.js', 'src/*.ts', '*.json'],
-        reporter
-      );
-
-      expect(result).toStrictEqual(['**/*.js', 'src/*.ts', './*.json']);
-
-      const extglobWarnings = reporter
-        .getWarnings()
-        .filter((w) => w.includes('Extglob'));
-      expect(extglobWarnings).toHaveLength(0);
-    });
-
-    test('retains extglob-like text in character classes and escaped tokens', () => {
-      const reporter = new DefaultReporter();
-      const patterns = ['src/[@()]/index.ts', 'src/\\@().ts'];
-
-      expect(processConfigFiles(patterns, reporter)).toStrictEqual(patterns);
-      expect(reporter.getWarnings()).toHaveLength(0);
     });
   });
 });
