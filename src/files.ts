@@ -36,7 +36,11 @@ export function processConfigFiles(
 
     // Check for AND patterns (multiple distinct patterns in a nested array)
     if (Array.isArray(file) && uniquePatterns.length > 1) {
-      const intersection = intersectFilePatterns(file);
+      const intersection = intersectFilePatterns(
+        file.map((pattern) =>
+          typeof pattern === 'string' ? rewriteGlobPattern(pattern) : pattern
+        )
+      );
       if (intersection !== undefined) {
         if (intersection.length === 0) {
           continue;

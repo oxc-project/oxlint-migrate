@@ -24,6 +24,36 @@ describe('processConfigFiles', () => {
     expect(reporter.getWarnings()).toHaveLength(0);
   });
 
+  test('rewrites AND operands before intersecting their extensions', () => {
+    const reporter = new DefaultReporter();
+
+    expect(
+      processConfigFiles(
+        [
+          ['**/*.{ts,tsx}', '**/*.stories.@(ts|tsx)'],
+          ['src/**/*.@(js|ts)', '**/*.@(ts|tsx)'],
+          ['**/*.@(js|jsx)', 'src/**/*.@(ts|tsx)'],
+        ],
+        reporter
+      )
+    ).toStrictEqual(['**/*.stories.{ts,tsx}', 'src/**/*.ts']);
+    expect(reporter.getWarnings()).toHaveLength(0);
+  });
+
+  test('reports unsupported rewritten AND patterns using the original operands', () => {
+    const reporter = new DefaultReporter();
+    const patterns = [
+      ['**/*.@(ts|tsx)', 'src/**/*.+(ts|tsx)'],
+      ['**/*.@(ts|tsx)', () => true],
+    ];
+
+    expect(processConfigFiles(patterns, reporter)).toStrictEqual([]);
+    expect(reporter.getWarnings()).toHaveLength(2);
+    for (const [index, pattern] of patterns.entries()) {
+      expect(reporter.getWarnings()[index]).toContain(JSON.stringify(pattern));
+    }
+  });
+
   test('reports nested arrays that cannot be reduced', () => {
     const reporter = new DefaultReporter();
     const patterns = [
