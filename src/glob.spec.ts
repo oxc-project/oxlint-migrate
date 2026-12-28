@@ -34,6 +34,10 @@ describe('rewriteGlobPattern', () => {
     ['**/@(foo\\|bar|baz).ts', '**/{foo\\|bar,baz}.ts'],
     ['**/@(foo,bar|baz).ts', '**/{foo\\,bar,baz}.ts'],
     ['**/@(foo{a,b}|baz).ts', '**/{foo{a,b},baz}.ts'],
+    ['**/@(foo|@(bar|@(baz|qux))).ts', '**/{foo,{bar,{baz,qux}}}.ts'],
+    ['**/@(foo{a,{b,c}}|baz).ts', '**/{foo{a,{b,c}},baz}.ts'],
+    ['**/@(foo\\{|bar,baz).ts', '**/{foo\\{,bar\\,baz}.ts'],
+    ['**/@([{|,}]|bar,baz).ts', '**/{[{|,}],bar\\,baz}.ts'],
     ['*.ts', './*.ts'],
     ['*.@(ts|tsx)', './*.{ts,tsx}'],
   ])('rewrites %s as %s', (pattern, expected) => {

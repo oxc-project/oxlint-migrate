@@ -10,11 +10,9 @@ const extensionGlob =
 const rewritableExtglob =
   /\\.|\[(?:\\.|[^\]])*]|([?@])\(((?:\\.|\[(?:\\.|[^\]])*]|[^()[\\])*)\)/g;
 
-// Match tokens in an extglob body which must retain their literal meaning when
-// moved into a brace expansion: escaped characters, character classes, and
-// existing brace groups. The remaining `|` and `,` tokens are separators and
-// literal commas, respectively.
-const extglobChoiceToken = /\\.|\[(?:\\.|[^\]])*]|\{(?:\\.|[^{}])*}|[|,]/g;
+// Tokenize escaped characters and character classes as units so their contents
+// cannot affect brace depth or be mistaken for separators.
+const extglobChoiceToken = /\\.|\[(?:\\.|[^\]])*]|[{}|,]/g;
 
 // Match syntax which can contain extglob-looking text without being an
 // extglob itself. Replacing it with a sentinel prevents adjacent characters
@@ -58,9 +56,14 @@ function rewriteExtglobPattern(pattern: string): string {
       (match, operator?: string, choices?: string) => {
         if (!operator || choices === undefined) return match;
 
+        let braceDepth = 0;
         const braceChoices = choices.replace(extglobChoiceToken, (choice) => {
-          if (choice === '|') return ',';
-          if (choice === ',') return '\\,';
+          if (choice === '{') braceDepth++;
+          else if (choice === '}' && braceDepth > 0) braceDepth--;
+          else if (braceDepth === 0) {
+            if (choice === '|') return ',';
+            if (choice === ',') return '\\,';
+          }
           return choice;
         });
         return operator === '?' ? `{,${braceChoices}}` : `{${braceChoices}}`;
