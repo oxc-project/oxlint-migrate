@@ -55,6 +55,19 @@ describe('ignore patterns', () => {
     ]);
   });
 
+  test('keeps the last global ignore occurrence after negations', async () => {
+    const result = await main([
+      { ignores: ['src/*.@(ts|tsx)'] },
+      { ignores: ['!src/*.ts'] },
+      { ignores: ['src/*.{ts,tsx}'] },
+    ]);
+
+    expect(result.ignorePatterns).toStrictEqual([
+      '!src/*.ts',
+      'src/*.{ts,tsx}',
+    ]);
+  });
+
   test('skips and reports unsupported ignore extglobs', async () => {
     const reporter = new DefaultReporter();
     const result = await main(

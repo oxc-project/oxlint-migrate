@@ -73,16 +73,17 @@ export const transformIgnorePatterns = (
     targetConfig.ignorePatterns = [];
   }
 
-  for (const ignores of eslintConfig.ignores) {
-    const rewritten = rewriteIgnorePattern(ignores, options);
+  const patterns = eslintConfig.ignores.flatMap((ignore) => {
+    const rewritten = rewriteIgnorePattern(ignore, options);
     if (rewritten === undefined) {
-      continue;
+      return [];
     }
 
-    for (const pattern of expandEmptyBraceAlternatives(rewritten)) {
-      if (!targetConfig.ignorePatterns.includes(pattern)) {
-        targetConfig.ignorePatterns.push(pattern);
-      }
-    }
-  }
+    return expandEmptyBraceAlternatives(rewritten);
+  });
+
+  const combinedPatterns = [...targetConfig.ignorePatterns, ...patterns];
+  targetConfig.ignorePatterns = [
+    ...new Set(combinedPatterns.reverse()),
+  ].reverse();
 };
