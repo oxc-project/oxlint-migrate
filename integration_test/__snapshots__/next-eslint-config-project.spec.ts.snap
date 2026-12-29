@@ -14,7 +14,7 @@ exports[`next-eslint-config-project > next-eslint-config-project 1`] = `
       ".next/**",
       "out/**",
       "build/**",
-      "./next-env.d.ts",
+      "/next-env.d.ts",
     ],
     "overrides": [
       {
@@ -1243,7 +1243,7 @@ exports[`next-eslint-config-project --js-plugins > next-eslint-config-project--j
       ".next/**",
       "out/**",
       "build/**",
-      "./next-env.d.ts",
+      "/next-env.d.ts",
     ],
     "overrides": [
       {
@@ -2472,7 +2472,7 @@ exports[`next-eslint-config-project --type-aware > next-eslint-config-project--t
       ".next/**",
       "out/**",
       "build/**",
-      "./next-env.d.ts",
+      "/next-env.d.ts",
     ],
     "overrides": [
       {
@@ -3702,7 +3702,7 @@ exports[`next-eslint-config-project merge > next-eslint-config-project--merge 1`
       ".next/**",
       "out/**",
       "build/**",
-      "./next-env.d.ts",
+      "/next-env.d.ts",
     ],
     "overrides": [
       {

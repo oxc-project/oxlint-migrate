@@ -82,13 +82,19 @@ export function hasUnsupportedExtglobPattern(pattern: string): boolean {
 // ESLint treats patterns without a slash as root-only, whereas Oxlint matches
 // bare file names at any depth. Prefix root-only patterns to preserve ESLint's
 // matching behavior.
-function anchorRootOnlyPattern(pattern: string): string {
-  return pattern.includes('/') ? pattern : `./${pattern}`;
+function anchorRootOnlyPattern(
+  pattern: string,
+  rootOnlyPrefix: './' | '/' = './'
+): string {
+  return pattern.includes('/') ? pattern : `${rootOnlyPrefix}${pattern}`;
 }
 
 /** Rewrite a glob for Oxlint while retaining ESLint root-only semantics. */
-export function rewriteGlobPattern(pattern: string): string {
-  return anchorRootOnlyPattern(rewriteExtglobPattern(pattern));
+export function rewriteGlobPattern(
+  pattern: string,
+  rootOnlyPrefix: './' | '/' = './'
+): string {
+  return anchorRootOnlyPattern(rewriteExtglobPattern(pattern), rootOnlyPrefix);
 }
 
 /** Expand empty brace alternatives into separate complete glob patterns. */

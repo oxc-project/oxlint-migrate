@@ -10,9 +10,16 @@ import {
   rewriteGlobPattern,
 } from './glob.js';
 
-function rewriteIgnorePattern(pattern: string, options?: Options) {
+function rewriteIgnorePattern(
+  pattern: string,
+  options?: Options,
+  rootOnlyPrefix: './' | '/' = './'
+) {
   const isNegated = pattern.startsWith('!');
-  const rewritten = rewriteGlobPattern(isNegated ? pattern.slice(1) : pattern);
+  const rewritten = rewriteGlobPattern(
+    isNegated ? pattern.slice(1) : pattern,
+    rootOnlyPrefix
+  );
 
   if (hasUnsupportedExtglobPattern(rewritten)) {
     options?.reporter?.addWarning(
@@ -74,7 +81,7 @@ export const transformIgnorePatterns = (
   }
 
   const patterns = eslintConfig.ignores.flatMap((ignore) => {
-    const rewritten = rewriteIgnorePattern(ignore, options);
+    const rewritten = rewriteIgnorePattern(ignore, options, '/');
     if (rewritten === undefined) {
       return [];
     }

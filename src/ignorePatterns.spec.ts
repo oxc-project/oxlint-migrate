@@ -39,7 +39,8 @@ describe('ignore patterns', () => {
     const result = await main([
       {
         ignores: [
-          'legacy.ts',
+          'next-env.d.ts',
+          'coverage',
           '**/*.@(js|ts)',
           '**/*.{js,ts}',
           '**/auto-import?(s).d.ts',
@@ -48,7 +49,8 @@ describe('ignore patterns', () => {
     ]);
 
     expect(result.ignorePatterns).toStrictEqual([
-      './legacy.ts',
+      '/next-env.d.ts',
+      '/coverage',
       '**/*.{js,ts}',
       '**/auto-import.d.ts',
       '**/auto-imports.d.ts',
