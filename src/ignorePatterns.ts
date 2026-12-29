@@ -4,7 +4,11 @@ import type {
   OxlintConfig,
   OxlintConfigOverride,
 } from './types.js';
-import { hasUnsupportedExtglobPattern, rewriteGlobPattern } from './glob.js';
+import {
+  expandEmptyBraceAlternatives,
+  hasUnsupportedExtglobPattern,
+  rewriteGlobPattern,
+} from './glob.js';
 
 function rewriteIgnorePattern(pattern: string, options?: Options) {
   const isNegated = pattern.startsWith('!');
@@ -70,13 +74,15 @@ export const transformIgnorePatterns = (
   }
 
   for (const ignores of eslintConfig.ignores) {
-    const pattern = rewriteIgnorePattern(ignores, options);
-    if (pattern === undefined) {
+    const rewritten = rewriteIgnorePattern(ignores, options);
+    if (rewritten === undefined) {
       continue;
     }
 
-    if (!targetConfig.ignorePatterns.includes(pattern)) {
-      targetConfig.ignorePatterns.push(pattern);
+    for (const pattern of expandEmptyBraceAlternatives(rewritten)) {
+      if (!targetConfig.ignorePatterns.includes(pattern)) {
+        targetConfig.ignorePatterns.push(pattern);
+      }
     }
   }
 };

@@ -7,7 +7,12 @@ describe('ignore patterns', () => {
     const result = await main([
       {
         files: ['src/**/*.ts'],
-        ignores: ['src/ui/**', 'legacy.ts', 'src/*.@(js|ts)'],
+        ignores: [
+          'src/ui/**',
+          'legacy.ts',
+          'src/*.@(js|ts)',
+          '**/auto-import?(s).d.ts',
+        ],
         rules: {
           'no-console': 'error',
         },
@@ -17,7 +22,12 @@ describe('ignore patterns', () => {
     expect(result.overrides).toStrictEqual([
       {
         files: ['src/**/*.ts'],
-        excludeFiles: ['src/ui/**', './legacy.ts', 'src/*.{js,ts}'],
+        excludeFiles: [
+          'src/ui/**',
+          './legacy.ts',
+          'src/*.{js,ts}',
+          '**/auto-import{,s}.d.ts',
+        ],
         rules: {
           'no-console': 'error',
         },
@@ -28,13 +38,20 @@ describe('ignore patterns', () => {
   test('rewrites and deduplicates global ignore patterns', async () => {
     const result = await main([
       {
-        ignores: ['legacy.ts', '**/*.@(js|ts)', '**/*.{js,ts}'],
+        ignores: [
+          'legacy.ts',
+          '**/*.@(js|ts)',
+          '**/*.{js,ts}',
+          '**/auto-import?(s).d.ts',
+        ],
       },
     ]);
 
     expect(result.ignorePatterns).toStrictEqual([
       './legacy.ts',
       '**/*.{js,ts}',
+      '**/auto-import.d.ts',
+      '**/auto-imports.d.ts',
     ]);
   });
 
@@ -57,7 +74,11 @@ describe('ignore patterns', () => {
       { reporter }
     );
 
-    expect(result.ignorePatterns).toStrictEqual(['**/*.{,js,ts}']);
+    expect(result.ignorePatterns).toStrictEqual([
+      '**/*.',
+      '**/*.js',
+      '**/*.ts',
+    ]);
     expect(result.overrides).toStrictEqual([
       {
         files: ['src/**/*.ts'],

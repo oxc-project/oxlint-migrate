@@ -90,3 +90,51 @@ function anchorRootOnlyPattern(pattern: string): string {
 export function rewriteGlobPattern(pattern: string): string {
   return anchorRootOnlyPattern(rewriteExtglobPattern(pattern));
 }
+
+/** Expand empty brace alternatives into separate complete glob patterns. */
+export function expandEmptyBraceAlternatives(pattern: string): string[] {
+  const braces: {
+    start: number;
+    choiceStart: number;
+    choices: string[];
+  }[] = [];
+
+  for (let index = 0; index < pattern.length; index++) {
+    const character = pattern[index];
+
+    if (character === '\\') {
+      index++;
+    } else if (character === '[') {
+      while (++index < pattern.length) {
+        if (pattern[index] === '\\') {
+          index++;
+        } else if (pattern[index] === ']') {
+          break;
+        }
+      }
+    } else if (character === '{') {
+      braces.push({
+        start: index,
+        choiceStart: index + 1,
+        choices: [],
+      });
+    } else if (character === '}' && braces.length > 0) {
+      const brace = braces.pop()!;
+      brace.choices.push(pattern.slice(brace.choiceStart, index));
+
+      if (brace.choices.includes('')) {
+        const expanded = brace.choices.map(
+          (choice) =>
+            pattern.slice(0, brace.start) + choice + pattern.slice(index + 1)
+        );
+        return [...new Set(expanded.flatMap(expandEmptyBraceAlternatives))];
+      }
+    } else if (character === ',' && braces.length > 0) {
+      const brace = braces[braces.length - 1];
+      brace.choices.push(pattern.slice(brace.choiceStart, index));
+      brace.choiceStart = index + 1;
+    }
+  }
+
+  return [pattern];
+}
