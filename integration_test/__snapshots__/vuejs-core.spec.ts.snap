@@ -103,7 +103,7 @@ exports[`vuejs/core > vuejs/core 1`] = `
       {
         "files": [
           "packages/shared/**",
-          "eslint.config.js",
+          "./eslint.config.js",
         ],
         "rules": {
           "no-restricted-globals": "off",
@@ -149,7 +149,7 @@ exports[`vuejs/core > vuejs/core 1`] = `
       },
       {
         "files": [
-          "*.js",
+          "./*.js",
         ],
         "rules": {
           "no-unused-vars": [
@@ -163,8 +163,8 @@ exports[`vuejs/core > vuejs/core 1`] = `
       },
       {
         "files": [
-          "eslint.config.js",
-          "rollup*.config.js",
+          "./eslint.config.js",
+          "./rollup*.config.js",
           "scripts/**",
           "./*.{js,ts}",
           "packages/*/*.js",
@@ -314,7 +314,7 @@ exports[`vuejs/core --js-plugins > vuejs/core--js-plugins 1`] = `
       {
         "files": [
           "packages/shared/**",
-          "eslint.config.js",
+          "./eslint.config.js",
         ],
         "rules": {
           "no-restricted-globals": "off",
@@ -360,7 +360,7 @@ exports[`vuejs/core --js-plugins > vuejs/core--js-plugins 1`] = `
       },
       {
         "files": [
-          "*.js",
+          "./*.js",
         ],
         "rules": {
           "no-unused-vars": [
@@ -374,8 +374,8 @@ exports[`vuejs/core --js-plugins > vuejs/core--js-plugins 1`] = `
       },
       {
         "files": [
-          "eslint.config.js",
-          "rollup*.config.js",
+          "./eslint.config.js",
+          "./rollup*.config.js",
           "scripts/**",
           "./*.{js,ts}",
           "packages/*/*.js",
@@ -525,7 +525,7 @@ exports[`vuejs/core --type-aware > vuejs/core--type-aware 1`] = `
       {
         "files": [
           "packages/shared/**",
-          "eslint.config.js",
+          "./eslint.config.js",
         ],
         "rules": {
           "no-restricted-globals": "off",
@@ -571,7 +571,7 @@ exports[`vuejs/core --type-aware > vuejs/core--type-aware 1`] = `
       },
       {
         "files": [
-          "*.js",
+          "./*.js",
         ],
         "rules": {
           "no-unused-vars": [
@@ -585,8 +585,8 @@ exports[`vuejs/core --type-aware > vuejs/core--type-aware 1`] = `
       },
       {
         "files": [
-          "eslint.config.js",
-          "rollup*.config.js",
+          "./eslint.config.js",
+          "./rollup*.config.js",
           "scripts/**",
           "./*.{js,ts}",
           "packages/*/*.js",
@@ -737,7 +737,7 @@ exports[`vuejs/core merge > vuejs/core--merge 1`] = `
       {
         "files": [
           "packages/shared/**",
-          "eslint.config.js",
+          "./eslint.config.js",
         ],
         "rules": {
           "no-restricted-globals": "off",
@@ -783,7 +783,7 @@ exports[`vuejs/core merge > vuejs/core--merge 1`] = `
       },
       {
         "files": [
-          "*.js",
+          "./*.js",
         ],
         "rules": {
           "no-unused-vars": [
@@ -797,8 +797,8 @@ exports[`vuejs/core merge > vuejs/core--merge 1`] = `
       },
       {
         "files": [
-          "eslint.config.js",
-          "rollup*.config.js",
+          "./eslint.config.js",
+          "./rollup*.config.js",
           "scripts/**",
           "./*.{js,ts}",
           "packages/*/*.js",
