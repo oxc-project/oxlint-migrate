@@ -48,7 +48,7 @@ exports[`vscode > vscode 1`] = `
       "**/test/unit/assert.js",
       "**/test/automation/out/**",
       "**/typings/**",
-      "!./.vscode",
+      "!/.vscode",
     ],
     "overrides": [
       {
@@ -424,7 +424,7 @@ exports[`vscode --js-plugins > vscode--js-plugins 1`] = `
       "**/test/unit/assert.js",
       "**/test/automation/out/**",
       "**/typings/**",
-      "!./.vscode",
+      "!/.vscode",
     ],
     "jsPlugins": [
       "eslint-plugin-header",
@@ -821,7 +821,7 @@ exports[`vscode --type-aware > vscode--type-aware 1`] = `
       "**/test/unit/assert.js",
       "**/test/automation/out/**",
       "**/typings/**",
-      "!./.vscode",
+      "!/.vscode",
     ],
     "options": {
       "typeAware": true,
@@ -1210,7 +1210,7 @@ exports[`vscode merge > vscode--merge 1`] = `
       "**/test/unit/assert.js",
       "**/test/automation/out/**",
       "**/typings/**",
-      "!./.vscode",
+      "!/.vscode",
     ],
     "overrides": [
       {
