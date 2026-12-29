@@ -132,7 +132,7 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
+          "**/*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "node",
@@ -176,8 +176,8 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
+          "**/*.{,[cm]}ts",
+          "**/*.{,[cm]}tsx",
           "**/*.vue",
         ],
         "plugins": [
@@ -284,11 +284,11 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
+          "**/__tests__/**/*.{,[cm]}[jt]s{,x}",
+          "**/*.spec.{,[cm]}[jt]s{,x}",
+          "**/*.test.{,[cm]}[jt]s{,x}",
+          "**/*.bench.{,[cm]}[jt]s{,x}",
+          "**/*.benchmark.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "vitest",
@@ -363,7 +363,7 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
+          "**/*.md/**/*.{,[cm]}[jt]s{,x}",
           "**/*.md/**/*.vue",
         ],
         "plugins": [
@@ -387,7 +387,7 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
+          "**/scripts/**/*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "typescript",
@@ -410,8 +410,8 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       },
       {
         "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
+          "**/*.config.{,[cm]}[jt]s{,x}",
+          "**/*.config.*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "typescript",
@@ -446,7 +446,7 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       ],
       "import/consistent-type-specifier-style": [
         "error",
-        "top-level",
+        "prefer-top-level",
       ],
       "import/first": "error",
       "import/newline-after-import": [
@@ -774,10 +774,11 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
       "@stylistic/jsx-quotes",
       "@stylistic/jsx-tag-spacing",
       "@stylistic/jsx-wrap-multilines",
-      "antfu/consistent-list-newline",
       "antfu/consistent-chaining",
+      "antfu/consistent-list-newline",
       "antfu/curly",
       "antfu/if-newline",
+      "antfu/reasonable-newline",
       "antfu/top-level-function",
       "regexp/confusing-quantifier",
       "regexp/control-character-escape",
@@ -1025,7 +1026,6 @@ Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-pl
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
-    "ignore list inside overrides is not supported",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
@@ -1173,7 +1173,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
+          "**/*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "node",
@@ -1217,8 +1217,8 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
+          "**/*.{,[cm]}ts",
+          "**/*.{,[cm]}tsx",
           "**/*.vue",
         ],
         "plugins": [
@@ -1325,11 +1325,11 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
+          "**/__tests__/**/*.{,[cm]}[jt]s{,x}",
+          "**/*.spec.{,[cm]}[jt]s{,x}",
+          "**/*.test.{,[cm]}[jt]s{,x}",
+          "**/*.bench.{,[cm]}[jt]s{,x}",
+          "**/*.benchmark.{,[cm]}[jt]s{,x}",
         ],
         "jsPlugins": [
           "eslint-plugin-antfu",
@@ -1475,7 +1475,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
+          "**/*.md/**/*.{,[cm]}[jt]s{,x}",
           "**/*.md/**/*.vue",
         ],
         "jsPlugins": [
@@ -1511,7 +1511,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
+          "**/scripts/**/*.{,[cm]}[jt]s{,x}",
         ],
         "jsPlugins": [
           "eslint-plugin-antfu",
@@ -1526,8 +1526,8 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/cli/**/*.?([cm])[jt]s?(x)",
-          "**/cli.?([cm])[jt]s?(x)",
+          "**/cli/**/*.{,[cm]}[jt]s{,x}",
+          "**/cli.{,[cm]}[jt]s{,x}",
         ],
         "jsPlugins": [
           "eslint-plugin-antfu",
@@ -1539,7 +1539,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       {
         "files": [
           "**/bin/**/*",
-          "**/bin.?([cm])[jt]s?(x)",
+          "**/bin.{,[cm]}[jt]s{,x}",
         ],
         "jsPlugins": [
           "eslint-plugin-antfu",
@@ -1551,7 +1551,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/*.d.?([cm])ts",
+          "**/*.d.{,[cm]}ts",
         ],
         "jsPlugins": [
           "eslint-plugin-eslint-comments",
@@ -1576,8 +1576,8 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       },
       {
         "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
+          "**/*.config.{,[cm]}[jt]s{,x}",
+          "**/*.config.*.{,[cm]}[jt]s{,x}",
         ],
         "jsPlugins": [
           "eslint-plugin-antfu",
@@ -1979,6 +1979,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       "antfu/no-import-dist": "error",
       "antfu/no-import-node-modules-by-path": "error",
       "antfu/no-top-level-await": "error",
+      "antfu/reasonable-newline": "error",
       "antfu/top-level-function": "error",
       "array-callback-return": "error",
       "block-scoped-var": "error",
@@ -2009,7 +2010,7 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
       "eslint-comments/no-unused-enable": "error",
       "import/consistent-type-specifier-style": [
         "error",
-        "top-level",
+        "prefer-top-level",
       ],
       "import/first": "error",
       "import/newline-after-import": [
@@ -2491,7 +2492,6 @@ Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-pl
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
-    "ignore list inside overrides is not supported",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
@@ -2632,7 +2632,7 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
+          "**/*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "node",
@@ -2676,8 +2676,8 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
+          "**/*.{,[cm]}ts",
+          "**/*.{,[cm]}tsx",
           "**/*.vue",
         ],
         "rules": {
@@ -2781,11 +2781,11 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
+          "**/__tests__/**/*.{,[cm]}[jt]s{,x}",
+          "**/*.spec.{,[cm]}[jt]s{,x}",
+          "**/*.test.{,[cm]}[jt]s{,x}",
+          "**/*.bench.{,[cm]}[jt]s{,x}",
+          "**/*.benchmark.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "vitest",
@@ -2858,7 +2858,7 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
+          "**/*.md/**/*.{,[cm]}[jt]s{,x}",
           "**/*.md/**/*.vue",
         ],
         "rules": {
@@ -2879,7 +2879,7 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
+          "**/scripts/**/*.{,[cm]}[jt]s{,x}",
         ],
         "rules": {
           "typescript/explicit-function-return-type": "off",
@@ -2896,8 +2896,8 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       },
       {
         "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
+          "**/*.config.{,[cm]}[jt]s{,x}",
+          "**/*.config.*.{,[cm]}[jt]s{,x}",
         ],
         "rules": {
           "typescript/explicit-function-return-type": "off",
@@ -2930,7 +2930,7 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       ],
       "import/consistent-type-specifier-style": [
         "error",
-        "top-level",
+        "prefer-top-level",
       ],
       "import/first": "error",
       "import/newline-after-import": [
@@ -3264,10 +3264,11 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
       "@stylistic/jsx-quotes",
       "@stylistic/jsx-tag-spacing",
       "@stylistic/jsx-wrap-multilines",
-      "antfu/consistent-list-newline",
       "antfu/consistent-chaining",
+      "antfu/consistent-list-newline",
       "antfu/curly",
       "antfu/if-newline",
+      "antfu/reasonable-newline",
       "antfu/top-level-function",
       "regexp/confusing-quantifier",
       "regexp/control-character-escape",
@@ -3514,7 +3515,6 @@ Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-pl
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
-    "ignore list inside overrides is not supported",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
@@ -3653,7 +3653,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
     "overrides": [
       {
         "files": [
-          "**/*.?([cm])[jt]s?(x)",
+          "**/*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "node",
@@ -3697,8 +3697,8 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/*.?([cm])ts",
-          "**/*.?([cm])tsx",
+          "**/*.{,[cm]}ts",
+          "**/*.{,[cm]}tsx",
           "**/*.vue",
         ],
         "plugins": [
@@ -3800,11 +3800,11 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/__tests__/**/*.?([cm])[jt]s?(x)",
-          "**/*.spec.?([cm])[jt]s?(x)",
-          "**/*.test.?([cm])[jt]s?(x)",
-          "**/*.bench.?([cm])[jt]s?(x)",
-          "**/*.benchmark.?([cm])[jt]s?(x)",
+          "**/__tests__/**/*.{,[cm]}[jt]s{,x}",
+          "**/*.spec.{,[cm]}[jt]s{,x}",
+          "**/*.test.{,[cm]}[jt]s{,x}",
+          "**/*.bench.{,[cm]}[jt]s{,x}",
+          "**/*.benchmark.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "vitest",
@@ -3879,7 +3879,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/*.md/**/*.?([cm])[jt]s?(x)",
+          "**/*.md/**/*.{,[cm]}[jt]s{,x}",
           "**/*.md/**/*.vue",
         ],
         "plugins": [
@@ -3904,7 +3904,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/scripts/**/*.?([cm])[jt]s?(x)",
+          "**/scripts/**/*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "typescript",
@@ -3916,8 +3916,8 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/cli/**/*.?([cm])[jt]s?(x)",
-          "**/cli.?([cm])[jt]s?(x)",
+          "**/cli/**/*.{,[cm]}[jt]s{,x}",
+          "**/cli.{,[cm]}[jt]s{,x}",
         ],
         "rules": {
           "no-console": "off",
@@ -3937,8 +3937,8 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       },
       {
         "files": [
-          "**/*.config.?([cm])[jt]s?(x)",
-          "**/*.config.*.?([cm])[jt]s?(x)",
+          "**/*.config.{,[cm]}[jt]s{,x}",
+          "**/*.config.*.{,[cm]}[jt]s{,x}",
         ],
         "plugins": [
           "typescript",
@@ -3973,7 +3973,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       ],
       "import/consistent-type-specifier-style": [
         "error",
-        "top-level",
+        "prefer-top-level",
       ],
       "import/first": "error",
       "import/newline-after-import": [
@@ -4276,10 +4276,11 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "@stylistic/jsx-quotes",
       "@stylistic/jsx-tag-spacing",
       "@stylistic/jsx-wrap-multilines",
-      "antfu/consistent-list-newline",
       "antfu/consistent-chaining",
+      "antfu/consistent-list-newline",
       "antfu/curly",
       "antfu/if-newline",
+      "antfu/reasonable-newline",
       "antfu/top-level-function",
       "regexp/confusing-quantifier",
       "regexp/control-character-escape",
@@ -4527,7 +4528,6 @@ Use Oxfmt's \`sortImports\` formatter option instead. It is based on \`eslint-pl
 https://oxc.rs/docs/guide/usage/formatter/sorting.html",
     "special parser detected: vue-eslint-parser",
     "special parser detected: toml-eslint-parser",
-    "ignore list inside overrides is not supported",
     "Added 14 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }

@@ -12,6 +12,7 @@ exports[`eslint-config-prettier-with-override > eslint-config-prettier-with-over
     },
     "plugins": [
       "unicorn",
+      "vitest",
     ],
     "rules": {},
   },
@@ -54,6 +55,7 @@ exports[`eslint-config-prettier-with-override --js-plugins > eslint-config-prett
     ],
     "plugins": [
       "unicorn",
+      "vitest",
     ],
     "rules": {},
   },
@@ -80,6 +82,7 @@ exports[`eslint-config-prettier-with-override --type-aware > eslint-config-prett
     },
     "plugins": [
       "unicorn",
+      "vitest",
     ],
     "rules": {},
   },
@@ -110,6 +113,7 @@ exports[`eslint-config-prettier-with-override merge > eslint-config-prettier-wit
     },
     "plugins": [
       "unicorn",
+      "vitest",
     ],
     "rules": {},
   },

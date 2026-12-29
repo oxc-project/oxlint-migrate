@@ -71,11 +71,7 @@ exports[`config-with-extends.eslint.spec.ts > config-with-extends.eslint.spec.ts
     "type-aware": [],
     "unsupported": [],
   },
-  "warnings": [
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.tsx"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.mts"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.cts"]",
-  ],
+  "warnings": [],
 }
 `;
 
@@ -150,11 +146,7 @@ exports[`config-with-extends.eslint.spec.ts --js-plugins > config-with-extends.e
     "type-aware": [],
     "unsupported": [],
   },
-  "warnings": [
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.tsx"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.mts"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.cts"]",
-  ],
+  "warnings": [],
 }
 `;
 
@@ -229,11 +221,7 @@ exports[`config-with-extends.eslint.spec.ts --type-aware > config-with-extends.e
     "type-aware": [],
     "unsupported": [],
   },
-  "warnings": [
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.tsx"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.mts"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.cts"]",
-  ],
+  "warnings": [],
 }
 `;
 
@@ -308,10 +296,6 @@ exports[`config-with-extends.eslint.spec.ts merge > config-with-extends.eslint.s
     "type-aware": [],
     "unsupported": [],
   },
-  "warnings": [
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.tsx"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.mts"]",
-    "ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ["**/*.ts","**/*.cts"]",
-  ],
+  "warnings": [],
 }
 `;

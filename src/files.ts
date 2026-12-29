@@ -1,42 +1,80 @@
 import type { Reporter } from './types.js';
-
+import {
+  hasUnsupportedExtglobPattern,
+  intersectFilePatterns,
+  rewriteGlobPattern,
+} from './glob.js';
 /**
- * Process ESLint config files field, separating simple string patterns
- * from nested arrays (AND glob patterns which are unsupported in oxlint).
+ * Convert ESLint config files to Oxlint patterns, reducing AND patterns
+ * when a glob only restricts the other pattern's extensions.
+ * Rewrites optional and required extglobs to brace expansions, and warns about
+ * unsupported extglob patterns.
  *
  * @param files - The files field from ESLint config (can be string, array of strings, or array with nested arrays)
- * @param reporter - Optional reporter to report unsupported AND patterns
+ * @param reporter - Optional reporter to report unsupported AND patterns, extglob patterns, and non-string matchers
  * @returns Array of simple string patterns (valid files)
  */
 export function processConfigFiles(
-  files: string | (string | string[])[],
+  files: unknown,
   reporter?: Reporter
 ): string[] {
-  // Normalize files to an array
   const filesArray = Array.isArray(files) ? files : [files];
-
-  // Separate nested arrays (AND patterns) from simple strings
   const simpleFiles: string[] = [];
 
   for (const file of filesArray) {
-    if (Array.isArray(file)) {
-      const filesSet = new Set<string>(file);
-      if (filesSet.size === 0) {
-        // skip empty nested arrays
-        continue;
-      }
+    // Extract the actual pattern(s) from nested arrays or single values
+    const patterns = Array.isArray(file) ? file : [file];
 
-      if (filesSet.size > 1) {
-        // Report if there are multiple patterns in the nested array (AND pattern)
+    // Skip empty nested arrays
+    if (patterns.length === 0) continue;
+
+    // For nested arrays, deduplicate to check for true AND patterns
+    // (multiple distinct patterns, not just duplicates)
+    const uniquePatterns = Array.isArray(file)
+      ? [...new Set<unknown>(patterns)]
+      : patterns;
+
+    // Check for AND patterns (multiple distinct patterns in a nested array)
+    if (Array.isArray(file) && uniquePatterns.length > 1) {
+      const intersection = intersectFilePatterns(
+        file.map((pattern) =>
+          typeof pattern === 'string' ? rewriteGlobPattern(pattern) : pattern
+        )
+      );
+      if (intersection !== undefined) {
+        if (intersection.length === 0) {
+          continue;
+        }
+        uniquePatterns.length = 0;
+        // intersection currently only returns one entry at max
+        uniquePatterns.push(...intersection);
+      } else {
         reporter?.addWarning(
           `ESLint AND glob patterns (nested arrays in files) are not supported in oxlint: ${JSON.stringify(file)}`
         );
         continue;
       }
+    }
 
-      simpleFiles.push(file[0]);
+    if (uniquePatterns.length === 0) {
+      continue;
+    }
+
+    // Validate and process the single pattern
+    const pattern = uniquePatterns[0];
+    if (typeof pattern === 'string') {
+      const rewrittenPattern = rewriteGlobPattern(pattern);
+      if (!hasUnsupportedExtglobPattern(rewrittenPattern)) {
+        simpleFiles.push(rewrittenPattern);
+      } else {
+        reporter?.addWarning(
+          `Extglob patterns are not supported: "${pattern}".`
+        );
+      }
     } else {
-      simpleFiles.push(file);
+      reporter?.addWarning(
+        'ESLint function matchers in files are not supported in oxlint'
+      );
     }
   }
 

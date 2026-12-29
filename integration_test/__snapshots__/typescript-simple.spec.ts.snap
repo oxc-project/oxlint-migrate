@@ -87,7 +87,9 @@ exports[`typescript-simple > typescript-simple 1`] = `
   },
   "skipped": {
     "js-plugins": [],
-    "not-implemented": [],
+    "not-implemented": [
+      "@typescript-eslint/no-unused-destructure-type-properties",
+    ],
     "nursery": [
       "@typescript-eslint/no-unnecessary-condition",
     ],
@@ -100,6 +102,7 @@ exports[`typescript-simple > typescript-simple 1`] = `
       "@typescript-eslint/no-duplicate-type-constituents",
       "@typescript-eslint/no-floating-promises",
       "@typescript-eslint/no-for-in-array",
+      "@typescript-eslint/no-generated-empty-object-type",
       "@typescript-eslint/no-implied-eval",
       "@typescript-eslint/no-meaningless-void-operator",
       "@typescript-eslint/no-misused-promises",
@@ -115,6 +118,8 @@ exports[`typescript-simple > typescript-simple 1`] = `
       "@typescript-eslint/no-unsafe-argument",
       "@typescript-eslint/no-unsafe-assignment",
       "@typescript-eslint/no-unsafe-call",
+      "@typescript-eslint/no-unsafe-class-instance-assignment",
+      "@typescript-eslint/no-unsafe-enum-assignment",
       "@typescript-eslint/no-unsafe-enum-comparison",
       "@typescript-eslint/no-unsafe-member-access",
       "@typescript-eslint/no-unsafe-return",
@@ -225,7 +230,9 @@ exports[`typescript-simple --js-plugins > typescript-simple--js-plugins 1`] = `
   },
   "skipped": {
     "js-plugins": [],
-    "not-implemented": [],
+    "not-implemented": [
+      "@typescript-eslint/no-unused-destructure-type-properties",
+    ],
     "nursery": [
       "@typescript-eslint/no-unnecessary-condition",
     ],
@@ -238,6 +245,7 @@ exports[`typescript-simple --js-plugins > typescript-simple--js-plugins 1`] = `
       "@typescript-eslint/no-duplicate-type-constituents",
       "@typescript-eslint/no-floating-promises",
       "@typescript-eslint/no-for-in-array",
+      "@typescript-eslint/no-generated-empty-object-type",
       "@typescript-eslint/no-implied-eval",
       "@typescript-eslint/no-meaningless-void-operator",
       "@typescript-eslint/no-misused-promises",
@@ -253,6 +261,8 @@ exports[`typescript-simple --js-plugins > typescript-simple--js-plugins 1`] = `
       "@typescript-eslint/no-unsafe-argument",
       "@typescript-eslint/no-unsafe-assignment",
       "@typescript-eslint/no-unsafe-call",
+      "@typescript-eslint/no-unsafe-class-instance-assignment",
+      "@typescript-eslint/no-unsafe-enum-assignment",
       "@typescript-eslint/no-unsafe-enum-comparison",
       "@typescript-eslint/no-unsafe-member-access",
       "@typescript-eslint/no-unsafe-return",
@@ -347,6 +357,7 @@ exports[`typescript-simple --type-aware > typescript-simple--type-aware 1`] = `
           "typescript/no-extraneous-class": "error",
           "typescript/no-floating-promises": "error",
           "typescript/no-for-in-array": "error",
+          "typescript/no-generated-empty-object-type": "error",
           "typescript/no-implied-eval": "error",
           "typescript/no-invalid-void-type": "error",
           "typescript/no-meaningless-void-operator": "error",
@@ -371,7 +382,9 @@ exports[`typescript-simple --type-aware > typescript-simple--type-aware 1`] = `
           "typescript/no-unsafe-argument": "error",
           "typescript/no-unsafe-assignment": "error",
           "typescript/no-unsafe-call": "error",
+          "typescript/no-unsafe-class-instance-assignment": "error",
           "typescript/no-unsafe-declaration-merging": "error",
+          "typescript/no-unsafe-enum-assignment": "error",
           "typescript/no-unsafe-enum-comparison": "error",
           "typescript/no-unsafe-function-type": "error",
           "typescript/no-unsafe-member-access": "error",
@@ -427,7 +440,9 @@ exports[`typescript-simple --type-aware > typescript-simple--type-aware 1`] = `
   },
   "skipped": {
     "js-plugins": [],
-    "not-implemented": [],
+    "not-implemented": [
+      "@typescript-eslint/no-unused-destructure-type-properties",
+    ],
     "nursery": [
       "@typescript-eslint/no-unnecessary-condition",
     ],
@@ -524,7 +539,9 @@ exports[`typescript-simple merge > typescript-simple--merge 1`] = `
   },
   "skipped": {
     "js-plugins": [],
-    "not-implemented": [],
+    "not-implemented": [
+      "@typescript-eslint/no-unused-destructure-type-properties",
+    ],
     "nursery": [
       "@typescript-eslint/no-unnecessary-condition",
     ],
@@ -537,6 +554,7 @@ exports[`typescript-simple merge > typescript-simple--merge 1`] = `
       "@typescript-eslint/no-duplicate-type-constituents",
       "@typescript-eslint/no-floating-promises",
       "@typescript-eslint/no-for-in-array",
+      "@typescript-eslint/no-generated-empty-object-type",
       "@typescript-eslint/no-implied-eval",
       "@typescript-eslint/no-meaningless-void-operator",
       "@typescript-eslint/no-misused-promises",
@@ -552,6 +570,8 @@ exports[`typescript-simple merge > typescript-simple--merge 1`] = `
       "@typescript-eslint/no-unsafe-argument",
       "@typescript-eslint/no-unsafe-assignment",
       "@typescript-eslint/no-unsafe-call",
+      "@typescript-eslint/no-unsafe-class-instance-assignment",
+      "@typescript-eslint/no-unsafe-enum-assignment",
       "@typescript-eslint/no-unsafe-enum-comparison",
       "@typescript-eslint/no-unsafe-member-access",
       "@typescript-eslint/no-unsafe-return",
