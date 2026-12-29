@@ -4,6 +4,21 @@ import type {
   OxlintConfig,
   OxlintConfigOverride,
 } from './types.js';
+import { hasUnsupportedExtglobPattern, rewriteGlobPattern } from './glob.js';
+
+function rewriteIgnorePattern(pattern: string, options?: Options) {
+  const isNegated = pattern.startsWith('!');
+  const rewritten = rewriteGlobPattern(isNegated ? pattern.slice(1) : pattern);
+
+  if (hasUnsupportedExtglobPattern(rewritten)) {
+    options?.reporter?.addWarning(
+      `Extglob patterns are not supported: "${pattern}".`
+    );
+    return undefined;
+  }
+
+  return isNegated ? `!${rewritten}` : rewritten;
+}
 
 /**
  * Convert the `ignores` of an ESLint config that has `files` into the
@@ -31,12 +46,20 @@ export const transformOverrideIgnores = (
     return;
   }
 
-  targetConfig.excludeFiles = [...new Set(ignores)];
+  targetConfig.excludeFiles = [
+    ...new Set(
+      ignores.flatMap((pattern) => {
+        const rewritten = rewriteIgnorePattern(pattern, options);
+        return rewritten === undefined ? [] : [rewritten];
+      })
+    ),
+  ];
 };
 
 export const transformIgnorePatterns = (
   eslintConfig: ESLint.Config,
-  targetConfig: OxlintConfig
+  targetConfig: OxlintConfig,
+  options?: Options
 ): void => {
   if (eslintConfig.ignores === undefined) {
     return;
@@ -47,8 +70,13 @@ export const transformIgnorePatterns = (
   }
 
   for (const ignores of eslintConfig.ignores) {
-    if (!targetConfig.ignorePatterns.includes(ignores)) {
-      targetConfig.ignorePatterns.push(ignores);
+    const pattern = rewriteIgnorePattern(ignores, options);
+    if (pattern === undefined) {
+      continue;
+    }
+
+    if (!targetConfig.ignorePatterns.includes(pattern)) {
+      targetConfig.ignorePatterns.push(pattern);
     }
   }
 };

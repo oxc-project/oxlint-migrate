@@ -1,0 +1,74 @@
+import { describe, expect, test } from 'vitest';
+import main from './index.js';
+import { DefaultReporter } from './reporter.js';
+
+describe('ignore patterns', () => {
+  test('rewrites override ignore patterns', async () => {
+    const result = await main([
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/ui/**', 'legacy.ts', 'src/*.@(js|ts)'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['src/ui/**', './legacy.ts', 'src/*.{js,ts}'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+  });
+
+  test('rewrites and deduplicates global ignore patterns', async () => {
+    const result = await main([
+      {
+        ignores: ['legacy.ts', '**/*.@(js|ts)', '**/*.{js,ts}'],
+      },
+    ]);
+
+    expect(result.ignorePatterns).toStrictEqual([
+      './legacy.ts',
+      '**/*.{js,ts}',
+    ]);
+  });
+
+  test('skips and reports unsupported ignore extglobs', async () => {
+    const reporter = new DefaultReporter();
+    const result = await main(
+      [
+        {
+          ignores: ['**/*.+(js|ts)', '**/*.?(js|ts)'],
+        },
+        {
+          files: ['src/**/*.ts'],
+          ignores: ['**/*.+(js|ts)', '**/*.?(js|ts)'],
+          rules: {
+            'no-console': 'error',
+          },
+        },
+      ],
+      undefined,
+      { reporter }
+    );
+
+    expect(result.ignorePatterns).toStrictEqual(['**/*.{,js,ts}']);
+    expect(result.overrides).toStrictEqual([
+      {
+        files: ['src/**/*.ts'],
+        excludeFiles: ['**/*.{,js,ts}'],
+        rules: {
+          'no-console': 'error',
+        },
+      },
+    ]);
+    expect(reporter.getWarnings()).toStrictEqual([
+      'Extglob patterns are not supported: "**/*.+(js|ts)".',
+    ]);
+  });
+});

@@ -143,7 +143,7 @@ const buildConfig = (
 
     // Transform ignore patterns and settings only for base config (oxlint doesn't support settings in overrides)
     if (config.files === undefined) {
-      transformIgnorePatterns(config, oxlintConfig);
+      transformIgnorePatterns(config, oxlintConfig, options);
       transformSettings(config, oxlintConfig, options);
     } else {
       // Warn if settings are found in override configs
