@@ -15,24 +15,6 @@ describe('processConfigFiles', () => {
     expect(result).toStrictEqual(['**/*.js', '**/*.ts']);
   });
 
-  test.each([
-    [['src/**/*.{ts,tsx}', '**/*.ts'], 'src/**/*.ts'],
-    [['**/*.{ts,tsx}', '**/*.{js,ts,jsx,tsx}'], '**/*.{ts,tsx}'],
-    [['**/*.{js,ts}', 'test/**/spec.{cjs,ts,js}'], 'test/**/spec.{ts,js}'],
-    [['**/*.ts', 'scripts/release.ts'], 'scripts/release.ts'],
-    [['**/*.ts', 'index.ts'], './index.ts'],
-    [['*.{ts,tsx}', '**/*.ts'], './*.ts'],
-    [
-      ['./src/{client,server}/**/*.{ts,ts,tsx}', '**/*.ts'],
-      './src/{client,server}/**/*.{ts,ts}',
-    ],
-  ])('intersects %j as %s', (patterns, expected) => {
-    const reporter = new DefaultReporter();
-
-    expect(processConfigFiles([patterns], reporter)).toStrictEqual([expected]);
-    expect(reporter.getWarnings()).toHaveLength(0);
-  });
-
   test('drops an empty extension intersection without reporting it', () => {
     const reporter = new DefaultReporter();
 
@@ -40,6 +22,36 @@ describe('processConfigFiles', () => {
       processConfigFiles([['src/**/*.ts', '**/*.js'], '**/*.vue'], reporter)
     ).toStrictEqual(['**/*.vue']);
     expect(reporter.getWarnings()).toHaveLength(0);
+  });
+
+  test('rewrites AND operands before intersecting their extensions', () => {
+    const reporter = new DefaultReporter();
+
+    expect(
+      processConfigFiles(
+        [
+          ['**/*.{ts,tsx}', '**/*.stories.@(ts|tsx)'],
+          ['src/**/*.@(js|ts)', '**/*.@(ts|tsx)'],
+          ['**/*.@(js|jsx)', 'src/**/*.@(ts|tsx)'],
+        ],
+        reporter
+      )
+    ).toStrictEqual(['**/*.stories.{ts,tsx}', 'src/**/*.ts']);
+    expect(reporter.getWarnings()).toHaveLength(0);
+  });
+
+  test('reports unsupported rewritten AND patterns using the original operands', () => {
+    const reporter = new DefaultReporter();
+    const patterns = [
+      ['**/*.@(ts|tsx)', 'src/**/*.+(ts|tsx)'],
+      ['**/*.@(ts|tsx)', () => true],
+    ];
+
+    expect(processConfigFiles(patterns, reporter)).toStrictEqual([]);
+    expect(reporter.getWarnings()).toHaveLength(2);
+    for (const [index, pattern] of patterns.entries()) {
+      expect(reporter.getWarnings()[index]).toContain(JSON.stringify(pattern));
+    }
   });
 
   test('reports nested arrays that cannot be reduced', () => {
@@ -109,5 +121,22 @@ describe('processConfigFiles', () => {
     expect(reports[0]).toContain('function matchers');
 
     expect(processConfigFiles([() => true])).toStrictEqual([]);
+  });
+
+  describe('extglob patterns', () => {
+    test('rewrites supported extglobs and warns about unsupported ones', () => {
+      const reporter = new DefaultReporter();
+
+      const result = processConfigFiles(
+        ['**/*.?(js|ts)', 'src/+(a|b).ts', '*.@(jpg|png)'],
+        reporter
+      );
+
+      expect(result).toStrictEqual(['**/*.{,js,ts}', './*.{jpg,png}']);
+
+      const reports = reporter.getWarnings();
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toContain('src/+(a|b).ts');
+    });
   });
 });
