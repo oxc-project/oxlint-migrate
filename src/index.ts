@@ -16,6 +16,7 @@ import {
 } from './ignorePatterns.js';
 import {
   detectNeededRulesPlugins,
+  resolveRuleOrder,
   transformRuleEntry,
 } from './plugins_rules.js';
 import { typeAwareRules } from './generated/rules.js';
@@ -44,6 +45,7 @@ const buildConfig = (
   oxlintConfig?: OxlintConfig,
   options?: Options
 ): OxlintConfig => {
+  if (options?.merge) configs = resolveRuleOrder(configs, options);
   if (oxlintConfig === undefined) {
     // when upgrading and no configuration is found, we use the default configuration from oxlint
     if (options?.merge) {
@@ -86,8 +88,9 @@ const buildConfig = (
   }
 
   // when merge use the existing overrides, or else create an empty one
+  // copy them, so that `detectSameOverride` finds only those and not the ones added below
   const overrides: OxlintConfigOverride[] = options?.merge
-    ? (oxlintConfig.overrides ?? [])
+    ? [...(oxlintConfig.overrides ?? [])]
     : [];
 
   // Build a global plugin registry from all configs so that alias resolution

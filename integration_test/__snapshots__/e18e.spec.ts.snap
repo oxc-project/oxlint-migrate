@@ -144,7 +144,6 @@ exports[`e18e merge > e18e--merge 1`] = `
   },
   "skipped": {
     "js-plugins": [
-      "e18e/prefer-array-at",
       "e18e/prefer-array-fill",
       "e18e/prefer-includes",
       "e18e/prefer-array-to-reversed",

@@ -83,20 +83,8 @@ exports[`overriding-config merge > overriding-config--merge 1`] = `
     "env": {
       "builtin": true,
     },
-    "overrides": [
-      {
-        "files": [
-          "**/*.ts",
-        ],
-        "rules": {
-          "prefer-const": "error",
-        },
-      },
-    ],
     "plugins": [],
-    "rules": {
-      "prefer-const": "warn",
-    },
+    "rules": {},
   },
   "skipped": {
     "js-plugins": [],
