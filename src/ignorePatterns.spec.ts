@@ -87,6 +87,36 @@ describe('ignore patterns', () => {
     ]);
   });
 
+  test('preserves literal leading exclamation marks and hashes after expansion', async () => {
+    const result = await main([
+      {
+        ignores: [
+          '{,src/}!important.ts',
+          '!{,src/}!important.ts',
+          '{,src/}!important/file.ts',
+          '!{,src/}!important/file.ts',
+          '{,src/}#notes/file.ts',
+          '!{,src/}#notes/file.ts',
+        ],
+      },
+    ]);
+
+    expect(result.ignorePatterns).toStrictEqual([
+      '/!important.ts',
+      'src/!important.ts',
+      '!/!important.ts',
+      '!src/!important.ts',
+      '\\!important/file.ts',
+      'src/!important/file.ts',
+      '!\\!important/file.ts',
+      '!src/!important/file.ts',
+      '\\#notes/file.ts',
+      'src/#notes/file.ts',
+      '!\\#notes/file.ts',
+      '!src/#notes/file.ts',
+    ]);
+  });
+
   test('preserves literal empty braces in global and override ignores', async () => {
     const result = await main([
       { ignores: ['src/file{}.ts', 'src/file{}?(s).ts'] },

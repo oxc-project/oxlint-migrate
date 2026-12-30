@@ -87,13 +87,12 @@ export const transformIgnorePatterns = (
       return [];
     }
 
-    return expandEmptyBraceAlternatives(rewritten).map((pattern) => {
-      const isNegated = pattern.startsWith('!');
-      const anchored = anchorRootOnlyPattern(
-        isNegated ? pattern.slice(1) : pattern,
-        '/'
-      );
-      return isNegated ? `!${anchored}` : anchored;
+    const isNegated = ignore.startsWith('!');
+    const glob = isNegated ? rewritten.slice(1) : rewritten;
+    return expandEmptyBraceAlternatives(glob).map((pattern) => {
+      const anchored = anchorRootOnlyPattern(pattern, '/');
+      const escaped = /^[!#]/.test(anchored) ? `\\${anchored}` : anchored;
+      return isNegated ? `!${escaped}` : escaped;
     });
   });
 
