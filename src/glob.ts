@@ -72,7 +72,8 @@ function rewriteExtglobPattern(pattern: string): string {
           }
           return choice;
         });
-        if (operator === '@' && !hasAlternatives) return choices;
+        // Keep an empty group so adjacent characters cannot form an extglob.
+        if (operator === '@' && !hasAlternatives) return choices || '{,}';
         return operator === '?' ? `{,${braceChoices}}` : `{${braceChoices}}`;
       }
     );

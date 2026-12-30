@@ -154,6 +154,27 @@ describe('ignore patterns', () => {
     expect(result.overrides?.[0].excludeFiles).toStrictEqual(['**/{,s}.ts']);
   });
 
+  test('expands empty required groups without creating unsupported extglobs', async () => {
+    const reporter = new DefaultReporter();
+    const result = await main(
+      [{ ignores: ['src/?@()(foo).ts', 'src/+@()(foo).ts'] }],
+      undefined,
+      { reporter }
+    );
+
+    expect(result.ignorePatterns).toStrictEqual([
+      'src/?(foo).ts',
+      'src/+(foo).ts',
+    ]);
+    expect(reporter.getWarnings()).toStrictEqual([]);
+  });
+
+  test('emits no empty alternatives for a global empty required group', async () => {
+    const result = await main([{ ignores: ['src/file@().ts'] }]);
+
+    expect(result.ignorePatterns).toStrictEqual(['src/file.ts']);
+  });
+
   test('skips and reports unsupported ignore extglobs', async () => {
     const reporter = new DefaultReporter();
     const result = await main(
