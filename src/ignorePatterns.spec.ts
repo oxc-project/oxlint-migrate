@@ -70,6 +70,23 @@ describe('ignore patterns', () => {
     ]);
   });
 
+  test('anchors expanded root branches and preserves negation', async () => {
+    const result = await main([
+      {
+        ignores: ['{,src/}foo.ts', '!{,src/}foo.ts', '?(*.cache/).secret'],
+      },
+    ]);
+
+    expect(result.ignorePatterns).toStrictEqual([
+      '/foo.ts',
+      'src/foo.ts',
+      '!/foo.ts',
+      '!src/foo.ts',
+      '/.secret',
+      '*.cache/.secret',
+    ]);
+  });
+
   test('preserves literal empty braces in global and override ignores', async () => {
     const result = await main([
       { ignores: ['src/file{}.ts', 'src/file{}?(s).ts'] },

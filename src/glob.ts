@@ -86,7 +86,7 @@ export function hasUnsupportedExtglobPattern(pattern: string): boolean {
 // ESLint treats patterns without a slash as root-only, whereas Oxlint matches
 // bare file names at any depth. Prefix root-only patterns to preserve ESLint's
 // matching behavior.
-function anchorRootOnlyPattern(
+export function anchorRootOnlyPattern(
   pattern: string,
   rootOnlyPrefix: './' | '/' = './'
 ): string {

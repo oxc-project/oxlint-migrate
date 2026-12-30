@@ -5,6 +5,7 @@ import type {
   OxlintConfigOverride,
 } from './types.js';
 import {
+  anchorRootOnlyPattern,
   expandEmptyBraceAlternatives,
   hasUnsupportedExtglobPattern,
   rewriteGlobPattern,
@@ -86,7 +87,14 @@ export const transformIgnorePatterns = (
       return [];
     }
 
-    return expandEmptyBraceAlternatives(rewritten);
+    return expandEmptyBraceAlternatives(rewritten).map((pattern) => {
+      const isNegated = pattern.startsWith('!');
+      const anchored = anchorRootOnlyPattern(
+        isNegated ? pattern.slice(1) : pattern,
+        '/'
+      );
+      return isNegated ? `!${anchored}` : anchored;
+    });
   });
 
   const combinedPatterns = [...targetConfig.ignorePatterns, ...patterns];
