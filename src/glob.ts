@@ -58,18 +58,21 @@ function rewriteExtglobPattern(pattern: string): string {
         if (!operator || choices === undefined) {
           return match === '{}' ? '\\{\\}' : match;
         }
-        if (operator === '@' && choices === '') return '';
-
         let braceDepth = 0;
+        let hasAlternatives = false;
         const braceChoices = choices.replace(extglobChoiceToken, (choice) => {
           if (choice === '{') braceDepth++;
           else if (choice === '}' && braceDepth > 0) braceDepth--;
           else if (braceDepth === 0) {
-            if (choice === '|') return ',';
+            if (choice === '|') {
+              hasAlternatives = true;
+              return ',';
+            }
             if (choice === ',') return '\\,';
           }
           return choice;
         });
+        if (operator === '@' && !hasAlternatives) return choices;
         return operator === '?' ? `{,${braceChoices}}` : `{${braceChoices}}`;
       }
     );

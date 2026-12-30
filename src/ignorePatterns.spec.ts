@@ -106,6 +106,24 @@ describe('ignore patterns', () => {
     ]);
   });
 
+  test('preserves empty branches of nested required extglobs', async () => {
+    const result = await main([
+      { ignores: ['**/@(?(s)).ts', '**/@(file{}).ts'] },
+      {
+        files: ['**/*.ts'],
+        ignores: ['**/@(?(s)).ts'],
+        rules: { 'no-console': 'error' },
+      },
+    ]);
+
+    expect(result.ignorePatterns).toStrictEqual([
+      '**/.ts',
+      '**/s.ts',
+      '**/file\\{\\}.ts',
+    ]);
+    expect(result.overrides?.[0].excludeFiles).toStrictEqual(['**/{,s}.ts']);
+  });
+
   test('skips and reports unsupported ignore extglobs', async () => {
     const reporter = new DefaultReporter();
     const result = await main(
