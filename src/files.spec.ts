@@ -15,6 +15,15 @@ describe('processConfigFiles', () => {
     expect(result).toStrictEqual(['**/*.js', '**/*.ts']);
   });
 
+  test('does not create extglobs by removing empty required groups', () => {
+    const reporter = new DefaultReporter();
+
+    expect(
+      processConfigFiles(['src/?@()(foo).ts', 'src/+@()(foo).ts'], reporter)
+    ).toStrictEqual(['src/?{,}(foo).ts', 'src/+{,}(foo).ts']);
+    expect(reporter.getWarnings()).toStrictEqual([]);
+  });
+
   test('drops an empty extension intersection without reporting it', () => {
     const reporter = new DefaultReporter();
 

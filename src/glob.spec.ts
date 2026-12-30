@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  expandEmptyBraceAlternatives,
   hasUnsupportedExtglobPattern,
   intersectFilePatterns,
   rewriteGlobPattern,
@@ -38,10 +39,58 @@ describe('rewriteGlobPattern', () => {
     ['**/@(foo{a,{b,c}}|baz).ts', '**/{foo{a,{b,c}},baz}.ts'],
     ['**/@(foo\\{|bar,baz).ts', '**/{foo\\{,bar\\,baz}.ts'],
     ['**/@([{|,}]|bar,baz).ts', '**/{[{|,}],bar\\,baz}.ts'],
+    ['src/file{}.ts', 'src/file\\{\\}.ts'],
+    ['src/@(file{}|other).ts', 'src/{file\\{\\},other}.ts'],
+    ['src/file@().ts', 'src/file{,}.ts'],
+    ['src/file?().ts', 'src/file{,}.ts'],
+    ['src/?@()(foo).ts', 'src/?{,}(foo).ts'],
+    ['src/+@()(foo).ts', 'src/+{,}(foo).ts'],
+    ['src/@(@()).ts', 'src/{,}.ts'],
+    ['**/@(?(s)).ts', '**/{,s}.ts'],
+    ['**/@(@(?(s))).ts', '**/{,s}.ts'],
+    ['src/@(a,b).ts', 'src/a,b.ts'],
+    ['src/@(a\\|b).ts', 'src/a\\|b.ts'],
+    ['src/@([|]).ts', 'src/[|].ts'],
+    ['src/[{}]/file\\{\\}.ts', 'src/[{}]/file\\{\\}.ts'],
     ['*.ts', './*.ts'],
     ['*.@(ts|tsx)', './*.{ts,tsx}'],
   ])('rewrites %s as %s', (pattern, expected) => {
     expect(rewriteGlobPattern(pattern)).toBe(expected);
+  });
+});
+
+describe('expandEmptyBraceAlternatives', () => {
+  test('expands an empty alternative into complete patterns', () => {
+    expect(
+      expandEmptyBraceAlternatives('**/auto-import{,s}.d.ts')
+    ).toStrictEqual(['**/auto-import.d.ts', '**/auto-imports.d.ts']);
+  });
+
+  test('expands multiple empty alternatives into every combination', () => {
+    expect(expandEmptyBraceAlternatives('file{,s}{,.d}.ts')).toStrictEqual([
+      'file.ts',
+      'file.d.ts',
+      'files.ts',
+      'files.d.ts',
+    ]);
+  });
+
+  test('escapes literal empty braces without removing them', () => {
+    expect(expandEmptyBraceAlternatives('src/file{}{,s}.ts')).toStrictEqual([
+      'src/file\\{\\}.ts',
+      'src/file\\{\\}s.ts',
+    ]);
+    expect(expandEmptyBraceAlternatives('src/file{,}.ts')).toStrictEqual([
+      'src/file.ts',
+    ]);
+  });
+
+  test('preserves non-empty brace groups, escaped braces, and character classes', () => {
+    const patterns = ['src/{a,b}/file\\{,s\\}.ts', 'src/[{},]/file.ts'];
+
+    for (const pattern of patterns) {
+      expect(expandEmptyBraceAlternatives(pattern)).toStrictEqual([pattern]);
+    }
   });
 });
 

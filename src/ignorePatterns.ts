@@ -4,6 +4,33 @@ import type {
   OxlintConfig,
   OxlintConfigOverride,
 } from './types.js';
+import {
+  anchorRootOnlyPattern,
+  expandEmptyBraceAlternatives,
+  hasUnsupportedExtglobPattern,
+  rewriteGlobPattern,
+} from './glob.js';
+
+function rewriteIgnorePattern(
+  pattern: string,
+  options?: Options,
+  rootOnlyPrefix: './' | '/' = './'
+) {
+  const isNegated = pattern.startsWith('!');
+  const rewritten = rewriteGlobPattern(
+    isNegated ? pattern.slice(1) : pattern,
+    rootOnlyPrefix
+  );
+
+  if (hasUnsupportedExtglobPattern(rewritten)) {
+    options?.reporter?.addWarning(
+      `Extglob patterns are not supported: "${pattern}".`
+    );
+    return undefined;
+  }
+
+  return isNegated ? `!${rewritten}` : rewritten;
+}
 
 /**
  * Convert the `ignores` of an ESLint config that has `files` into the
@@ -31,12 +58,20 @@ export const transformOverrideIgnores = (
     return;
   }
 
-  targetConfig.excludeFiles = [...new Set(ignores)];
+  targetConfig.excludeFiles = [
+    ...new Set(
+      ignores.flatMap((pattern) => {
+        const rewritten = rewriteIgnorePattern(pattern, options);
+        return rewritten === undefined ? [] : [rewritten];
+      })
+    ),
+  ];
 };
 
 export const transformIgnorePatterns = (
   eslintConfig: ESLint.Config,
-  targetConfig: OxlintConfig
+  targetConfig: OxlintConfig,
+  options?: Options
 ): void => {
   if (eslintConfig.ignores === undefined) {
     return;
@@ -46,9 +81,23 @@ export const transformIgnorePatterns = (
     targetConfig.ignorePatterns = [];
   }
 
-  for (const ignores of eslintConfig.ignores) {
-    if (!targetConfig.ignorePatterns.includes(ignores)) {
-      targetConfig.ignorePatterns.push(ignores);
+  const patterns = eslintConfig.ignores.flatMap((ignore) => {
+    const rewritten = rewriteIgnorePattern(ignore, options, '/');
+    if (rewritten === undefined) {
+      return [];
     }
-  }
+
+    const isNegated = ignore.startsWith('!');
+    const glob = isNegated ? rewritten.slice(1) : rewritten;
+    return expandEmptyBraceAlternatives(glob).map((pattern) => {
+      const anchored = anchorRootOnlyPattern(pattern, '/');
+      const escaped = /^[!#]/.test(anchored) ? `\\${anchored}` : anchored;
+      return isNegated ? `!${escaped}` : escaped;
+    });
+  });
+
+  const combinedPatterns = [...targetConfig.ignorePatterns, ...patterns];
+  targetConfig.ignorePatterns = [
+    ...new Set(combinedPatterns.reverse()),
+  ].reverse();
 };
