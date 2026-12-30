@@ -3,12 +3,13 @@ const extensionGlob =
   /^((?:[\w@.*/-]|\{[\w-]+(?:,[\w-]+)+\})+)\.([\w-]+|\{[\w-]+(?:,[\w-]+)+\})$/;
 
 // Match escaped characters and complete character classes so they are
-// preserved, or a non-nested optional (`?()`) or required (`@()`) extglob.
+// preserved, a literal empty brace pair, or a non-nested optional (`?()`)
+// or required (`@()`) extglob.
 // Its body also accepts escaped characters and complete character classes,
 // which may contain parentheses. It deliberately excludes `*()`, `+()`, and
 // `!()` extglobs, which cannot be brace-expanded.
 const rewritableExtglob =
-  /\\.|\[(?:\\.|[^\]])*]|([?@])\(((?:\\.|\[(?:\\.|[^\]])*]|[^()[\\])*)\)/g;
+  /\\.|\[(?:\\.|[^\]])*]|\{\}|([?@])\(((?:\\.|\[(?:\\.|[^\]])*]|[^()[\\])*)\)/g;
 
 // Tokenize escaped characters and character classes as units so their contents
 // cannot affect brace depth or be mistaken for separators.
@@ -54,7 +55,10 @@ function rewriteExtglobPattern(pattern: string): string {
     rewritten = rewritten.replace(
       rewritableExtglob,
       (match, operator?: string, choices?: string) => {
-        if (!operator || choices === undefined) return match;
+        if (!operator || choices === undefined) {
+          return match === '{}' ? '\\{\\}' : match;
+        }
+        if (operator === '@' && choices === '') return '';
 
         let braceDepth = 0;
         const braceChoices = choices.replace(extglobChoiceToken, (choice) => {
@@ -128,7 +132,13 @@ export function expandEmptyBraceAlternatives(pattern: string): string[] {
       const brace = braces.pop()!;
       brace.choices.push(pattern.slice(brace.choiceStart, index));
 
-      if (brace.choices.includes('')) {
+      if (brace.choices.length === 1 && brace.choices[0] === '') {
+        return expandEmptyBraceAlternatives(
+          `${pattern.slice(0, brace.start)}\\{\\}${pattern.slice(index + 1)}`
+        );
+      }
+
+      if (brace.choices.length > 1 && brace.choices.includes('')) {
         const expanded = brace.choices.map(
           (choice) =>
             pattern.slice(0, brace.start) + choice + pattern.slice(index + 1)

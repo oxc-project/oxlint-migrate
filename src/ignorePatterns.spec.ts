@@ -70,6 +70,25 @@ describe('ignore patterns', () => {
     ]);
   });
 
+  test('preserves literal empty braces in global and override ignores', async () => {
+    const result = await main([
+      { ignores: ['src/file{}.ts', 'src/file{}?(s).ts'] },
+      {
+        files: ['src/**/*.ts'],
+        ignores: ['src/file{}.ts'],
+        rules: { 'no-console': 'error' },
+      },
+    ]);
+
+    expect(result.ignorePatterns).toStrictEqual([
+      'src/file\\{\\}.ts',
+      'src/file\\{\\}s.ts',
+    ]);
+    expect(result.overrides?.[0].excludeFiles).toStrictEqual([
+      'src/file\\{\\}.ts',
+    ]);
+  });
+
   test('skips and reports unsupported ignore extglobs', async () => {
     const reporter = new DefaultReporter();
     const result = await main(

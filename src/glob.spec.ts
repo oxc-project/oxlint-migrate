@@ -39,6 +39,11 @@ describe('rewriteGlobPattern', () => {
     ['**/@(foo{a,{b,c}}|baz).ts', '**/{foo{a,{b,c}},baz}.ts'],
     ['**/@(foo\\{|bar,baz).ts', '**/{foo\\{,bar\\,baz}.ts'],
     ['**/@([{|,}]|bar,baz).ts', '**/{[{|,}],bar\\,baz}.ts'],
+    ['src/file{}.ts', 'src/file\\{\\}.ts'],
+    ['src/@(file{}|other).ts', 'src/{file\\{\\},other}.ts'],
+    ['src/file@().ts', 'src/file.ts'],
+    ['src/file?().ts', 'src/file{,}.ts'],
+    ['src/[{}]/file\\{\\}.ts', 'src/[{}]/file\\{\\}.ts'],
     ['*.ts', './*.ts'],
     ['*.@(ts|tsx)', './*.{ts,tsx}'],
   ])('rewrites %s as %s', (pattern, expected) => {
@@ -59,6 +64,16 @@ describe('expandEmptyBraceAlternatives', () => {
       'file.d.ts',
       'files.ts',
       'files.d.ts',
+    ]);
+  });
+
+  test('escapes literal empty braces without removing them', () => {
+    expect(expandEmptyBraceAlternatives('src/file{}{,s}.ts')).toStrictEqual([
+      'src/file\\{\\}.ts',
+      'src/file\\{\\}s.ts',
+    ]);
+    expect(expandEmptyBraceAlternatives('src/file{,}.ts')).toStrictEqual([
+      'src/file.ts',
     ]);
   });
 
