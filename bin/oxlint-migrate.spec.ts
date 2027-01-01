@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -284,6 +290,55 @@ describe('--type-aware baseUrl warning', () => {
       );
 
       expect(stderr).not.toContain('baseUrl');
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('oxlint-migrate CLI with @rushstack/eslint-patch', () => {
+  // `eslint-config-next@15` loads `@rushstack/eslint-patch`, so its plugins are found
+  // next to it. With pnpm 10 or later, they are not reachable from the project itself.
+  it('resolves plugins which only the shared config can reach', () => {
+    const tempDir = mkdtempSync(path.join(projectRoot, '.tmp-eslint-patch-'));
+    const configDir = path.join(tempDir, 'node_modules', 'eslint-config-foo');
+    const pluginDir = path.join(configDir, 'node_modules', 'eslint-plugin-foo');
+
+    try {
+      mkdirSync(pluginDir, { recursive: true });
+      writeFileSync(
+        path.join(configDir, 'index.js'),
+        `require('@rushstack/eslint-patch/modern-module-resolution');
+module.exports = {
+  plugins: ['foo'],
+  rules: { 'foo/bar': 'error', 'no-debugger': 'error' },
+};
+`,
+        'utf8'
+      );
+      writeFileSync(
+        path.join(pluginDir, 'index.js'),
+        `module.exports = { rules: { bar: { create: () => ({}) } } };`,
+        'utf8'
+      );
+      writeFileSync(
+        path.join(tempDir, 'eslint.config.mjs'),
+        `import { FlatCompat } from '@eslint/eslintrc';
+const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
+export default compat.extends('foo');
+`,
+        'utf8'
+      );
+
+      runMigrateWithStderr(['eslint.config.mjs'], { cwd: tempDir });
+
+      const output = JSON.parse(
+        readFileSync(path.join(tempDir, '.oxlintrc.json'), 'utf8')
+      );
+      expect(output.rules).toMatchObject({
+        'foo/bar': 'error',
+        'no-debugger': 'error',
+      });
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
