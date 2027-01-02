@@ -1,3 +1,4 @@
+import { anchorRootOnlyPattern } from './glob.js';
 import type {
   ESLint,
   Options,
@@ -31,7 +32,7 @@ export const transformOverrideIgnores = (
     return;
   }
 
-  targetConfig.excludeFiles = [...new Set(ignores)];
+  targetConfig.excludeFiles = [...new Set(ignores.map(anchorRootOnlyPattern))];
 };
 
 export const transformIgnorePatterns = (

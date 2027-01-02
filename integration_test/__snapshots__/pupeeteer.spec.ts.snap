@@ -1114,6 +1114,14 @@ exports[`puppeteer merge > puppeteer--merge 1`] = `
           "setWithoutGet": false,
         },
       ],
+      "arrow-body-style": [
+        "error",
+        "always",
+      ],
+      "curly": [
+        "error",
+        "all",
+      ],
       "eqeqeq": [
         "error",
       ],

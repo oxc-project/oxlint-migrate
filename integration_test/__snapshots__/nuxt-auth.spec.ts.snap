@@ -193,42 +193,13 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
           "no-import-assign": "off",
           "no-new-native-nonconstructor": "off",
           "no-obj-calls": "off",
-          "no-redeclare": [
-            "error",
-            {
-              "builtinGlobals": false,
-            },
-          ],
           "no-setter-return": "off",
           "no-this-before-super": "off",
           "no-unreachable": "off",
           "no-unsafe-negation": "off",
-          "no-unused-expressions": [
-            "error",
-            {
-              "allowShortCircuit": true,
-              "allowTaggedTemplates": true,
-              "allowTernary": true,
-            },
-          ],
           "no-unused-vars": "off",
-          "no-use-before-define": [
-            "error",
-            {
-              "classes": false,
-              "functions": false,
-              "variables": true,
-            },
-          ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -1234,42 +1205,13 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
           "no-import-assign": "off",
           "no-new-native-nonconstructor": "off",
           "no-obj-calls": "off",
-          "no-redeclare": [
-            "error",
-            {
-              "builtinGlobals": false,
-            },
-          ],
           "no-setter-return": "off",
           "no-this-before-super": "off",
           "no-unreachable": "off",
           "no-unsafe-negation": "off",
-          "no-unused-expressions": [
-            "error",
-            {
-              "allowShortCircuit": true,
-              "allowTaggedTemplates": true,
-              "allowTernary": true,
-            },
-          ],
           "no-unused-vars": "off",
-          "no-use-before-define": [
-            "error",
-            {
-              "classes": false,
-              "functions": false,
-              "variables": true,
-            },
-          ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -2690,42 +2632,13 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
           "no-import-assign": "off",
           "no-new-native-nonconstructor": "off",
           "no-obj-calls": "off",
-          "no-redeclare": [
-            "error",
-            {
-              "builtinGlobals": false,
-            },
-          ],
           "no-setter-return": "off",
           "no-this-before-super": "off",
           "no-unreachable": "off",
           "no-unsafe-negation": "off",
-          "no-unused-expressions": [
-            "error",
-            {
-              "allowShortCircuit": true,
-              "allowTaggedTemplates": true,
-              "allowTernary": true,
-            },
-          ],
           "no-unused-vars": "off",
-          "no-use-before-define": [
-            "error",
-            {
-              "classes": false,
-              "functions": false,
-              "variables": true,
-            },
-          ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -3648,9 +3561,260 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "node_modules",
       "**/node_modules/**",
       "**/public/**",
-      "**/*.md",
     ],
     "overrides": [
+      {
+        "excludeFiles": [
+          "**/*.md",
+        ],
+        "files": [
+          "**/*",
+        ],
+        "rules": {
+          "accessor-pairs": [
+            "error",
+            {
+              "enforceForClassMembers": true,
+              "setWithoutGet": true,
+            },
+          ],
+          "array-callback-return": "error",
+          "block-scoped-var": "error",
+          "constructor-super": "error",
+          "default-case-last": "error",
+          "eqeqeq": [
+            "error",
+            "smart",
+          ],
+          "new-cap": [
+            "error",
+            {
+              "capIsNew": false,
+              "newIsCap": true,
+              "properties": true,
+            },
+          ],
+          "no-alert": "error",
+          "no-array-constructor": "error",
+          "no-async-promise-executor": "error",
+          "no-caller": "error",
+          "no-case-declarations": "error",
+          "no-class-assign": "error",
+          "no-compare-neg-zero": "error",
+          "no-cond-assign": [
+            "error",
+            "always",
+          ],
+          "no-console": "off",
+          "no-const-assign": "error",
+          "no-control-regex": "error",
+          "no-debugger": "error",
+          "no-delete-var": "error",
+          "no-dupe-class-members": "error",
+          "no-dupe-keys": "error",
+          "no-duplicate-case": "error",
+          "no-empty": [
+            "error",
+            {
+              "allowEmptyCatch": true,
+            },
+          ],
+          "no-empty-character-class": "off",
+          "no-empty-pattern": "error",
+          "no-eval": "error",
+          "no-ex-assign": "error",
+          "no-extend-native": "error",
+          "no-extra-bind": "error",
+          "no-extra-boolean-cast": "error",
+          "no-fallthrough": "error",
+          "no-func-assign": "error",
+          "no-global-assign": "error",
+          "no-implied-eval": "error",
+          "no-import-assign": "error",
+          "no-invalid-regexp": "off",
+          "no-irregular-whitespace": "error",
+          "no-iterator": "error",
+          "no-labels": [
+            "error",
+            {
+              "allowLoop": false,
+              "allowSwitch": false,
+            },
+          ],
+          "no-lone-blocks": "error",
+          "no-loss-of-precision": "error",
+          "no-misleading-character-class": "error",
+          "no-multi-str": "error",
+          "no-new": "error",
+          "no-new-func": "error",
+          "no-new-native-nonconstructor": "error",
+          "no-new-wrappers": "error",
+          "no-obj-calls": "error",
+          "no-proto": "error",
+          "no-prototype-builtins": "error",
+          "no-redeclare": [
+            "error",
+            {
+              "builtinGlobals": false,
+            },
+          ],
+          "no-regex-spaces": "error",
+          "no-restricted-globals": [
+            "error",
+            {
+              "message": "Use \`globalThis\` instead.",
+              "name": "global",
+            },
+            {
+              "message": "Use \`globalThis\` instead.",
+              "name": "self",
+            },
+          ],
+          "no-restricted-properties": [
+            "error",
+            {
+              "message": "Use \`Object.getPrototypeOf\` or \`Object.setPrototypeOf\` instead.",
+              "property": "__proto__",
+            },
+            {
+              "message": "Use \`Object.defineProperty\` instead.",
+              "property": "__defineGetter__",
+            },
+            {
+              "message": "Use \`Object.defineProperty\` instead.",
+              "property": "__defineSetter__",
+            },
+            {
+              "message": "Use \`Object.getOwnPropertyDescriptor\` instead.",
+              "property": "__lookupGetter__",
+            },
+            {
+              "message": "Use \`Object.getOwnPropertyDescriptor\` instead.",
+              "property": "__lookupSetter__",
+            },
+          ],
+          "no-self-assign": [
+            "error",
+            {
+              "props": true,
+            },
+          ],
+          "no-self-compare": "error",
+          "no-sequences": "error",
+          "no-shadow-restricted-names": "error",
+          "no-sparse-arrays": "error",
+          "no-template-curly-in-string": "error",
+          "no-this-before-super": "error",
+          "no-throw-literal": "error",
+          "no-unexpected-multiline": "error",
+          "no-unmodified-loop-condition": "error",
+          "no-unneeded-ternary": [
+            "error",
+            {
+              "defaultAssignment": false,
+            },
+          ],
+          "no-unreachable": "error",
+          "no-unsafe-finally": "error",
+          "no-unsafe-negation": "error",
+          "no-unused-expressions": [
+            "error",
+            {
+              "allowShortCircuit": true,
+              "allowTaggedTemplates": true,
+              "allowTernary": true,
+            },
+          ],
+          "no-unused-vars": [
+            "error",
+            {
+              "args": "none",
+              "caughtErrors": "none",
+              "ignoreRestSiblings": true,
+              "vars": "all",
+            },
+          ],
+          "no-use-before-define": [
+            "error",
+            {
+              "classes": false,
+              "functions": false,
+              "variables": true,
+            },
+          ],
+          "no-useless-backreference": "off",
+          "no-useless-call": "error",
+          "no-useless-catch": "error",
+          "no-useless-computed-key": "error",
+          "no-useless-constructor": "error",
+          "no-useless-rename": "error",
+          "no-useless-return": "error",
+          "no-var": "error",
+          "no-with": "error",
+          "object-shorthand": [
+            "error",
+            "always",
+            {
+              "avoidQuotes": true,
+              "ignoreConstructors": false,
+            },
+          ],
+          "one-var": [
+            "error",
+            {
+              "initialized": "never",
+            },
+          ],
+          "prefer-arrow-callback": [
+            "error",
+            {
+              "allowNamedFunctions": false,
+              "allowUnboundThis": true,
+            },
+          ],
+          "prefer-const": [
+            "error",
+            {
+              "destructuring": "all",
+              "ignoreReadBeforeAssign": true,
+            },
+          ],
+          "prefer-exponentiation-operator": "error",
+          "prefer-promise-reject-errors": "error",
+          "prefer-regex-literals": [
+            "error",
+            {
+              "disallowRedundantWrapping": true,
+            },
+          ],
+          "prefer-rest-params": "error",
+          "prefer-spread": "error",
+          "prefer-template": "error",
+          "symbol-description": "error",
+          "unicode-bom": [
+            "error",
+            "never",
+          ],
+          "use-isnan": [
+            "error",
+            {
+              "enforceForIndexOf": true,
+              "enforceForSwitchCase": true,
+            },
+          ],
+          "valid-typeof": [
+            "error",
+            {
+              "requireStringLiterals": true,
+            },
+          ],
+          "vars-on-top": "error",
+          "yoda": [
+            "error",
+            "never",
+          ],
+        },
+      },
       {
         "files": [
           "**/*.{,[cm]}[jt]s{,x}",
@@ -3658,7 +3822,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
         "plugins": [
           "node",
           "jsdoc",
-          "unicorn",
         ],
         "rules": {
           "jsdoc/check-access": "warn",
@@ -3678,6 +3841,43 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "node/no-exports-assign": "error",
           "node/no-new-require": "error",
           "node/no-path-concat": "error",
+        },
+      },
+      {
+        "excludeFiles": [
+          "**/*.md",
+        ],
+        "files": [
+          "**/*",
+        ],
+        "plugins": [
+          "import",
+        ],
+        "rules": {
+          "import/consistent-type-specifier-style": [
+            "error",
+            "prefer-top-level",
+          ],
+          "import/first": "error",
+          "import/newline-after-import": [
+            "error",
+            {
+              "count": 1,
+            },
+          ],
+          "import/no-duplicates": "error",
+          "import/no-mutable-exports": "error",
+          "import/no-named-default": "error",
+        },
+      },
+      {
+        "files": [
+          "**/*.{,[cm]}[jt]s{,x}",
+        ],
+        "plugins": [
+          "unicorn",
+        ],
+        "rules": {
           "unicorn/consistent-empty-array-spread": "error",
           "unicorn/error-message": "error",
           "unicorn/escape-case": "error",
@@ -3707,6 +3907,7 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
         "rules": {
           "constructor-super": "off",
           "getter-return": "off",
+          "no-array-constructor": "error",
           "no-class-assign": "off",
           "no-const-assign": "off",
           "no-dupe-class-members": "error",
@@ -3743,8 +3944,17 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
             },
           ],
           "no-useless-constructor": "off",
+          "no-var": "error",
           "no-with": "off",
-          "prefer-const": "error",
+          "prefer-const": [
+            "error",
+            {
+              "destructuring": "all",
+              "ignoreReadBeforeAssign": true,
+            },
+          ],
+          "prefer-rest-params": "error",
+          "prefer-spread": "error",
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -3799,6 +4009,28 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
         },
       },
       {
+        "excludeFiles": [
+          "**/*.md",
+        ],
+        "files": [
+          "**/*",
+        ],
+        "rules": {
+          "no-control-regex": "error",
+          "no-empty-character-class": "off",
+          "no-invalid-regexp": "off",
+          "no-misleading-character-class": "error",
+          "no-regex-spaces": "error",
+          "no-useless-backreference": "off",
+          "prefer-regex-literals": [
+            "error",
+            {
+              "disallowRedundantWrapping": true,
+            },
+          ],
+        },
+      },
+      {
         "files": [
           "**/__tests__/**/*.{,[cm]}[jt]s{,x}",
           "**/*.spec.{,[cm]}[jt]s{,x}",
@@ -3824,6 +4056,28 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "vitest/no-import-node-test": "error",
           "vitest/prefer-hooks-in-order": "error",
           "vitest/prefer-lowercase-title": "error",
+        },
+      },
+      {
+        "files": [
+          "**/__tests__/**/*.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.spec.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.test.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.bench.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.benchmark.{ts,cts,mts,tsx,ctsx,mtsx}",
+        ],
+        "plugins": [
+          "typescript",
+        ],
+        "rules": {
+          "no-unused-expressions": [
+            "error",
+            {
+              "allowShortCircuit": true,
+              "allowTaggedTemplates": true,
+              "allowTernary": true,
+            },
+          ],
         },
       },
       {
@@ -3890,16 +4144,41 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "no-console": "off",
           "no-labels": "off",
           "no-lone-blocks": "off",
-          "no-redeclare": "off",
+          "no-redeclare": [
+            "error",
+            {
+              "builtinGlobals": false,
+            },
+          ],
           "no-unused-expressions": "off",
           "no-unused-labels": "off",
           "no-unused-vars": "off",
-          "no-use-before-define": "off",
+          "no-use-before-define": [
+            "error",
+            {
+              "classes": false,
+              "functions": false,
+              "variables": true,
+            },
+          ],
           "typescript/consistent-type-imports": "off",
           "typescript/explicit-function-return-type": "off",
           "typescript/no-namespace": "off",
           "typescript/no-require-imports": "off",
           "unicode-bom": "off",
+        },
+      },
+      {
+        "files": [
+          "**/*.md/**/*.vue",
+          "**/*.md/**/*.{ts,cts,mts,tsx,ctsx,mtsx}",
+        ],
+        "plugins": [
+          "typescript",
+        ],
+        "rules": {
+          "no-redeclare": "off",
+          "no-use-before-define": "off",
         },
       },
       {
@@ -3948,242 +4227,22 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "typescript/explicit-function-return-type": "off",
         },
       },
-    ],
-    "plugins": [
-      "import",
-    ],
-    "rules": {
-      "accessor-pairs": [
-        "error",
-        {
-          "enforceForClassMembers": true,
-          "setWithoutGet": true,
-        },
-      ],
-      "array-callback-return": "error",
-      "block-scoped-var": "error",
-      "curly": [
-        "error",
-        "all",
-      ],
-      "default-case-last": "error",
-      "eqeqeq": [
-        "error",
-        "smart",
-      ],
-      "import/consistent-type-specifier-style": [
-        "error",
-        "prefer-top-level",
-      ],
-      "import/first": "error",
-      "import/newline-after-import": [
-        "error",
-        {
-          "count": 1,
-        },
-      ],
-      "import/no-duplicates": "error",
-      "import/no-mutable-exports": "error",
-      "import/no-named-default": "error",
-      "new-cap": [
-        "error",
-        {
-          "capIsNew": false,
-          "newIsCap": true,
-          "properties": true,
-        },
-      ],
-      "no-alert": "error",
-      "no-array-constructor": "error",
-      "no-case-declarations": "error",
-      "no-cond-assign": [
-        "error",
-        "always",
-      ],
-      "no-console": [
-        "error",
-        {
-          "allow": [
-            "warn",
+      {
+        "excludeFiles": [
+          "**/*.md",
+        ],
+        "files": [
+          "**/*",
+        ],
+        "rules": {
+          "curly": [
             "error",
+            "all",
           ],
+          "no-console": "off",
         },
-      ],
-      "no-empty": [
-        "error",
-        {
-          "allowEmptyCatch": true,
-        },
-      ],
-      "no-extend-native": "error",
-      "no-extra-bind": "error",
-      "no-fallthrough": "error",
-      "no-implied-eval": "error",
-      "no-labels": [
-        "error",
-        {
-          "allowLoop": false,
-          "allowSwitch": false,
-        },
-      ],
-      "no-lone-blocks": "error",
-      "no-multi-str": "error",
-      "no-new": "error",
-      "no-new-func": "error",
-      "no-new-wrappers": "error",
-      "no-proto": "error",
-      "no-prototype-builtins": "error",
-      "no-redeclare": [
-        "error",
-        {
-          "builtinGlobals": false,
-        },
-      ],
-      "no-regex-spaces": "error",
-      "no-restricted-globals": [
-        "error",
-        {
-          "message": "Use \`globalThis\` instead.",
-          "name": "global",
-        },
-        {
-          "message": "Use \`globalThis\` instead.",
-          "name": "self",
-        },
-      ],
-      "no-restricted-properties": [
-        "error",
-        {
-          "message": "Use \`Object.getPrototypeOf\` or \`Object.setPrototypeOf\` instead.",
-          "property": "__proto__",
-        },
-        {
-          "message": "Use \`Object.defineProperty\` instead.",
-          "property": "__defineGetter__",
-        },
-        {
-          "message": "Use \`Object.defineProperty\` instead.",
-          "property": "__defineSetter__",
-        },
-        {
-          "message": "Use \`Object.getOwnPropertyDescriptor\` instead.",
-          "property": "__lookupGetter__",
-        },
-        {
-          "message": "Use \`Object.getOwnPropertyDescriptor\` instead.",
-          "property": "__lookupSetter__",
-        },
-      ],
-      "no-self-assign": [
-        "error",
-        {
-          "props": true,
-        },
-      ],
-      "no-self-compare": "error",
-      "no-sequences": "error",
-      "no-template-curly-in-string": "error",
-      "no-throw-literal": "error",
-      "no-unexpected-multiline": "error",
-      "no-unmodified-loop-condition": "error",
-      "no-unneeded-ternary": [
-        "error",
-        {
-          "defaultAssignment": false,
-        },
-      ],
-      "no-unused-expressions": [
-        "error",
-        {
-          "allowShortCircuit": true,
-          "allowTaggedTemplates": true,
-          "allowTernary": true,
-        },
-      ],
-      "no-unused-vars": [
-        "error",
-        {
-          "args": "none",
-          "caughtErrors": "none",
-          "ignoreRestSiblings": true,
-          "vars": "all",
-        },
-      ],
-      "no-use-before-define": [
-        "error",
-        {
-          "classes": false,
-          "functions": false,
-          "variables": true,
-        },
-      ],
-      "no-useless-computed-key": "error",
-      "no-useless-constructor": "error",
-      "no-useless-return": "error",
-      "no-var": "error",
-      "object-shorthand": [
-        "error",
-        "always",
-        {
-          "avoidQuotes": true,
-          "ignoreConstructors": false,
-        },
-      ],
-      "one-var": [
-        "error",
-        {
-          "initialized": "never",
-        },
-      ],
-      "prefer-arrow-callback": [
-        "error",
-        {
-          "allowNamedFunctions": false,
-          "allowUnboundThis": true,
-        },
-      ],
-      "prefer-const": [
-        "error",
-        {
-          "destructuring": "all",
-          "ignoreReadBeforeAssign": true,
-        },
-      ],
-      "prefer-exponentiation-operator": "error",
-      "prefer-promise-reject-errors": "error",
-      "prefer-regex-literals": [
-        "error",
-        {
-          "disallowRedundantWrapping": true,
-        },
-      ],
-      "prefer-rest-params": "error",
-      "prefer-spread": "error",
-      "prefer-template": "error",
-      "symbol-description": "error",
-      "unicode-bom": [
-        "error",
-        "never",
-      ],
-      "use-isnan": [
-        "error",
-        {
-          "enforceForIndexOf": true,
-          "enforceForSwitchCase": true,
-        },
-      ],
-      "valid-typeof": [
-        "error",
-        {
-          "requireStringLiterals": true,
-        },
-      ],
-      "vars-on-top": "error",
-      "yoda": [
-        "error",
-        "never",
-      ],
-    },
+      },
+    ],
   },
   "skipped": {
     "js-plugins": [
@@ -4216,7 +4275,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
       "@stylistic/arrow-spacing",
       "@stylistic/block-spacing",
       "@stylistic/brace-style",
-      "@stylistic/comma-dangle",
       "@stylistic/comma-spacing",
       "@stylistic/comma-style",
       "@stylistic/computed-property-spacing",

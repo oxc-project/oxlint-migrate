@@ -16,10 +16,12 @@ import {
 } from './ignorePatterns.js';
 import {
   detectNeededRulesPlugins,
+  getOxlintRuleName,
+  resolveRuleOrder,
   transformRuleEntry,
 } from './plugins_rules.js';
 import { typeAwareRules } from './generated/rules.js';
-import { detectSameOverride } from './overrides.js';
+import { createOverrideMerger } from './overrides.js';
 import fixForJsPlugins from './js_plugin_fixes.js';
 import { processConfigFiles } from './files.js';
 import { transformSettings, warnSettingsInOverride } from './settings.js';
@@ -44,6 +46,7 @@ const buildConfig = (
   oxlintConfig?: OxlintConfig,
   options?: Options
 ): OxlintConfig => {
+  if (options?.merge) configs = resolveRuleOrder(configs, options);
   if (oxlintConfig === undefined) {
     // when upgrading and no configuration is found, we use the default configuration from oxlint
     if (options?.merge) {
@@ -87,8 +90,11 @@ const buildConfig = (
 
   // when merge use the existing overrides, or else create an empty one
   const overrides: OxlintConfigOverride[] = options?.merge
-    ? (oxlintConfig.overrides ?? [])
+    ? [...(oxlintConfig.overrides ?? [])]
     : [];
+  const overrideMerger = createOverrideMerger(overrides, (rule) =>
+    getOxlintRuleName(rule, options)
+  );
 
   // Build a global plugin registry from all configs so that alias resolution
   // works even when a plugin is declared in one config object and its rules
@@ -122,13 +128,7 @@ const buildConfig = (
       targetConfig = {
         files: validFiles,
       };
-      // `detectSameOverride` compares `excludeFiles`, so set it first
       transformOverrideIgnores(config, targetConfig, options);
-      const [push, result] = detectSameOverride(oxlintConfig, targetConfig);
-
-      if (push) {
-        overrides.push(result);
-      }
     }
 
     transformRuleEntry(
@@ -152,9 +152,11 @@ const buildConfig = (
 
     // clean up overrides
     if ('files' in targetConfig) {
+      overrideMerger.removeExistingRules(targetConfig);
       detectNeededRulesPlugins(targetConfig);
       detectEnvironmentByGlobals(targetConfig);
       cleanUpOxlintConfig(targetConfig);
+      overrideMerger.add(targetConfig);
     }
   }
 

@@ -1240,7 +1240,6 @@ exports[`autoprefixer merge > autoprefixer--merge 1`] = `
       ],
       "no-array-constructor": "error",
       "no-case-declarations": "error",
-      "no-console": "error",
       "no-constant-condition": [
         "error",
         {

@@ -559,7 +559,6 @@ exports[`eslint-js-flatcompact merge > eslint-js-flatcompact--merge 1`] = `
     },
     "env": {
       "builtin": true,
-      "commonjs": true,
       "es2024": true,
     },
     "globals": {
@@ -611,8 +610,8 @@ exports[`eslint-js-flatcompact merge > eslint-js-flatcompact--merge 1`] = `
       "WritableStream": "readonly",
       "WritableStreamDefaultController": "readonly",
       "WritableStreamDefaultWriter": "readonly",
-      "__dirname": "readonly",
-      "__filename": "readonly",
+      "__dirname": "off",
+      "__filename": "off",
       "atob": "readonly",
       "btoa": "readonly",
       "clearImmediate": "readonly",
@@ -620,10 +619,14 @@ exports[`eslint-js-flatcompact merge > eslint-js-flatcompact--merge 1`] = `
       "clearTimeout": "readonly",
       "console": "readonly",
       "crypto": "readonly",
+      "exports": "off",
       "fetch": "readonly",
+      "global": "readonly",
+      "module": "off",
       "performance": "readonly",
       "process": "readonly",
       "queueMicrotask": "readonly",
+      "require": "off",
       "setImmediate": "readonly",
       "setInterval": "readonly",
       "setTimeout": "readonly",
@@ -673,7 +676,7 @@ exports[`eslint-js-flatcompact merge > eslint-js-flatcompact--merge 1`] = `
   },
   "warnings": [
     "ESLint function matchers in files are not supported in oxlint",
-    "Added 65 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
+    "Added 69 globals to the root config. This may happen when your ESLint config uses a different version of the \`globals\` package than @oxlint/migrate. Try updating \`globals\` and rerun the migration to get a simpler config.",
   ],
 }
 `;

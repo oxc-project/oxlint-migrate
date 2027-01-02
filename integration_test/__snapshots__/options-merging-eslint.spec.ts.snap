@@ -163,6 +163,9 @@ exports[`options-merging-eslint merge > options-merging-eslint--merge 1`] = `
         "rules": {
           "jsx-a11y/no-autofocus": [
             "warn",
+            {
+              "ignoreNonDOM": true,
+            },
           ],
         },
       },
