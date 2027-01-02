@@ -5,6 +5,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -145,6 +146,56 @@ module.exports = defineConfig({
         'module.exports = defineConfig('
       );
     });
+
+    it.each([
+      ['commonjs', 'module.exports = defineConfig('],
+      ['module', 'export default defineConfig('],
+    ])(
+      'supports a dangling symlink to an extensionless file in a %s package',
+      (type, expected) => {
+        writePackageJson(tempDir, JSON.stringify({ type }));
+        const link = path.join(tempDir, 'linked.js');
+        symlinkSync('config-target', link);
+
+        expect(getConfigContent(link, createConfig())).toContain(expected);
+      }
+    );
+
+    it('generates a TypeScript config with component settings that passes the type check', () => {
+      writePackageJson(tempDir, '{"type":"module"}');
+      const filePath = path.join(tempDir, 'oxlint.config.ts');
+      const config: OxlintConfig = {
+        settings: {
+          react: {
+            linkComponents: [
+              'Hyperlink',
+              { name: 'MyLink', linkAttribute: 'to' },
+              { linkAttribute: ['to', 'href'], name: 'Link' },
+            ],
+            formComponents: [{ name: 'Form', formAttribute: 'endpoint' }],
+          },
+        },
+      };
+      writeFileSync(filePath, getConfigContent(filePath, config), 'utf8');
+
+      const { stdout, status } = spawnSync(
+        process.execPath,
+        [
+          path.join(process.cwd(), 'node_modules/typescript/bin/tsc'),
+          '--ignoreConfig',
+          '--noEmit',
+          '--strict',
+          '--skipLibCheck',
+          '--module',
+          'nodenext',
+          filePath,
+        ],
+        { cwd: tempDir }
+      );
+
+      expect(stdout.toString()).toBe('');
+      expect(status).toBe(0);
+    }, 30_000);
 
     it('throws when a module config links to a file that is no module', () => {
       const link = path.join(tempDir, 'oxlint.config.js');

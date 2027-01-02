@@ -84,6 +84,7 @@ const isCommonJsFile = (filePath: string): boolean => {
   switch (path.extname(realPath)) {
     case '.js':
     case '.ts':
+    case '':
       return isInCommonJsPackage(realPath);
     case '.cjs':
     case '.cts':
@@ -102,10 +103,15 @@ const getJsConfigContent = (filePath: string, config: OxlintConfig): string => {
   // `"__proto__": value` in an object literal sets the prototype, only a computed
   // key creates a property. `JSON.stringify` puts every key at the start of a line
   // and escapes line breaks in strings, so this can not match inside of a string.
-  const configLiteral = JSON.stringify(config, null, 2).replace(
-    /^(\s*)"__proto__":/gm,
-    '$1["__proto__"]:'
-  );
+  const configLiteral = JSON.stringify(config, null, 2)
+    .replace(/^(\s*)"__proto__":/gm, '$1["__proto__"]:')
+    // Oxlint supports and documents `linkAttribute` and `formAttribute`, but its
+    // types only know the internal names. Those can not be used instead, because
+    // JS plugins read the original names from the settings.
+    .replace(
+      /^( *)\{\n(?=(?:\1 {2}.*\n)*?\1 {2}"(?:link|form)Attribute":)/gm,
+      '$1// @ts-ignore -- missing in the types of Oxlint\n$&'
+    );
 
   if (isCommonJsFile(filePath)) {
     return `const { defineConfig } = require('oxlint');
