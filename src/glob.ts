@@ -92,13 +92,15 @@ export function rewriteGlobPattern(pattern: string): string {
 }
 
 const expandBraces = (pattern: string): string[] => {
-  const braces = /\{([^{}]*)\}/.exec(pattern);
-  if (!braces) return [pattern];
-  const before = pattern.slice(0, braces.index);
-  const after = pattern.slice(braces.index + braces[0].length);
-  return braces[1]
-    .split(',')
-    .flatMap((choice) => expandBraces(before + choice + after));
+  const choices = /\{([^{}]*)\}|\[(\w+)\]/.exec(pattern);
+  if (!choices) return [pattern];
+  const [match, braces, characters] = choices;
+  const before = pattern.slice(0, choices.index);
+  const after = pattern.slice(choices.index + match.length);
+  // `[jt]` is the same as `{j,t}`.
+  return (
+    characters === undefined ? braces.split(',') : characters.split('')
+  ).flatMap((choice) => expandBraces(before + choice + after));
 };
 
 const toRegExp = (pattern: string): RegExp => {
@@ -120,21 +122,25 @@ const toRegExp = (pattern: string): RegExp => {
 };
 
 // Paths that `pattern` matches. `\0` stands for any character, so only a wildcard can match it.
+// Different lengths make sure that `?` does not cover `*`.
 const getSamplePaths = (pattern: string): string[] =>
-  ['', '\0/', '\0/\0/'].flatMap((directories) =>
+  ['', '\0/', '\0\0/\0\0/'].flatMap((directories) =>
     ['', '\0\0'].map((characters) =>
       pattern
         .replace(/(?<![^/])\*\*\//g, () => directories)
-        .replace(/(?<![^/])\*\*$/, () => `${directories}\0`)
+        .replace(/(?<![^/])\*\*$/, () => `${directories}${characters || '\0'}`)
         .replace(/\*+/g, () => characters)
         .replaceAll('?', '\0')
     )
   );
 
-const isSimplePattern = (pattern: string) => !/[\\[\]!()]/.test(pattern);
+/** Whether the pattern only uses `*`, `**`, `?`, `{a,b}` and `[ab]`. */
+const isSimplePattern = (pattern: string) =>
+  !/[\\!()]|\{[^{},]*\}/.test(pattern) &&
+  expandBraces(pattern).every((item) => !/[{}[\]]/.test(item));
 
 export const isLiteralPath = (pattern: string) =>
-  isSimplePattern(pattern) && !/[*?{}]/.test(pattern);
+  isSimplePattern(pattern) && !/[*?{}[\]]/.test(pattern);
 
 const normalizePattern = (pattern: string): string[] =>
   expandBraces(pattern).map((item) => item.replace(/^\.\//, ''));
@@ -161,42 +167,164 @@ const coversPattern = (patterns: string[], other: string): boolean => {
 
 /**
  * Whether `patterns` match every file that `others` match, such as `**\/*.ts` and `**\/*.test.ts`.
- * Compares patterns with other syntax than `*`, `**`, `?` and `{a,b}` as text.
+ * Compares patterns with other syntax than `*`, `**`, `?`, `{a,b}` and `[ab]` as text.
  */
 export function coversPatterns(patterns: string[], others: string[]): boolean {
-  return others.every(
-    (other) =>
-      patterns.includes(other) ||
-      (isSimplePattern(other) && coversPattern(patterns, other))
+  return (
+    patterns.includes('**/*') ||
+    others.every(
+      (other) =>
+        patterns.includes(other) ||
+        (isSimplePattern(other) && coversPattern(patterns, other))
+    )
   );
 }
 
-/** A pattern for files that both patterns match. It can miss some of them, and is `undefined` if none are known. */
-export function getSharedPattern(
+const removeCoveredPatterns = (patterns: string[]): string[] =>
+  patterns.filter(
+    (pattern, index) =>
+      !patterns.some(
+        (other, position) =>
+          position !== index &&
+          coversPatterns([other], [pattern]) &&
+          (position < index || !coversPatterns([pattern], [other]))
+      )
+  );
+
+/** Patterns for the files that two patterns share. If it is not complete, they can share more. */
+type SharedPatterns = { patterns: string[]; isComplete: boolean };
+
+const getSharedNames = (first: string, second: string): SharedPatterns => {
+  if (coversPattern([first], second)) {
+    return { patterns: [second], isComplete: true };
+  }
+  if (coversPattern([second], first)) {
+    return { patterns: [first], isComplete: true };
+  }
+  const none = { patterns: [], isComplete: true };
+  if (isLiteralPath(first) || isLiteralPath(second)) return none;
+
+  const [start, otherStart] = [first, second].map((name) =>
+    name.replace(/[*?].*$/s, '')
+  );
+  const [end, otherEnd] = [first, second].map((name) =>
+    name.replace(/^.*[*?]/s, '')
+  );
+  const longStart = start.length > otherStart.length ? start : otherStart;
+  const longEnd = end.length > otherEnd.length ? end : otherEnd;
+  if (
+    !longStart.startsWith(start) ||
+    !longStart.startsWith(otherStart) ||
+    !longEnd.endsWith(end) ||
+    !longEnd.endsWith(otherEnd)
+  ) {
+    return none;
+  }
+  const isSingleStar = (name: string) => /^[^*?]*\*+[^*?]*$/.test(name);
+  if (!isSingleStar(first) || !isSingleStar(second)) {
+    return { patterns: [], isComplete: false };
+  }
+  // `a*` and `*.test.js` share `a*.test.js`. The start and the end can also overlap: `ab*` and `*bc` share `abc`.
+  const patterns = [`${longStart}*${longEnd}`];
+  for (let length = 1; length <= longEnd.length; length++) {
+    const name = longStart + longEnd.slice(length);
+    if (
+      longStart.endsWith(longEnd.slice(0, length)) &&
+      coversPattern([first], name) &&
+      coversPattern([second], name)
+    ) {
+      patterns.push(name);
+    }
+  }
+  return { patterns, isComplete: true };
+};
+
+const getSharedPaths = (first: string[], second: string[]): SharedPatterns => {
+  if (first.length === 0 || second.length === 0) {
+    const isSame = first.length === second.length;
+    return { patterns: isSame ? [''] : [], isComplete: true };
+  }
+  const results: SharedPatterns[] = [];
+  const add = (segments: SharedPatterns, rest: SharedPatterns) => {
+    if (rest.patterns.length === 0 && rest.isComplete) return;
+    results.push({
+      patterns: segments.patterns.flatMap((segment) =>
+        rest.patterns.map((path) => (path ? `${segment}/${path}` : segment))
+      ),
+      isComplete: segments.isComplete && rest.isComplete,
+    });
+  };
+  const [segment, ...rest] = first;
+  const [otherSegment, ...otherRest] = second;
+  const asShared = (name: string) => ({ patterns: [name], isComplete: true });
+  if (segment === '**' && otherSegment === '**') {
+    add(asShared('**'), getSharedPaths(rest, second));
+    add(asShared('**'), getSharedPaths(first, otherRest));
+  } else if (segment === '**') {
+    results.push(getSharedPaths(rest, second));
+    add(asShared(otherSegment), getSharedPaths(first, otherRest));
+  } else if (otherSegment === '**') {
+    results.push(getSharedPaths(first, otherRest));
+    add(asShared(segment), getSharedPaths(rest, second));
+  } else {
+    const shared = getSharedNames(segment, otherSegment);
+    if (shared.patterns.length > 0 || !shared.isComplete) {
+      add(shared, getSharedPaths(rest, otherRest));
+    }
+  }
+  return {
+    patterns: results.flatMap(({ patterns }) => patterns),
+    isComplete: results.every(({ isComplete }) => isComplete),
+  };
+};
+
+const sharedCache = new Map<string, SharedPatterns>();
+
+/** Patterns for the files that both patterns match. */
+export function getSharedPatterns(
   first: string,
   second: string
-): string | undefined {
-  if (coversPatterns([first], [second])) return second;
-  if (coversPatterns([second], [first])) return first;
-  for (const [directory, other] of [
-    [first, second],
-    [second, first],
-  ]) {
-    // `src/**\/*.js` and `**\/*.test.js` share `src/**\/*.test.js`.
-    const match = /^(.+?\/)\*\*(?:\/(.+))?$/.exec(directory);
-    if (!match || !other.startsWith('**/')) continue;
-    const shared = getSharedPattern(`**/${match[2] ?? '*'}`, other);
-    if (shared?.startsWith('**/')) return match[1] + shared;
+): SharedPatterns {
+  if (coversPatterns([first], [second])) {
+    return { patterns: [second], isComplete: true };
   }
-  return undefined;
+  if (coversPatterns([second], [first])) {
+    return { patterns: [first], isComplete: true };
+  }
+  if (!isSimplePattern(first) || !isSimplePattern(second)) {
+    return { patterns: [], isComplete: false };
+  }
+  const key = JSON.stringify([first, second]);
+  const cached = sharedCache.get(key);
+  if (cached) return cached;
+
+  const toSegments = (pattern: string) =>
+    normalizePattern(pattern).map((item) =>
+      item.replace(/(?<![^/])\*\*$/, '**/*').split('/')
+    );
+  const results = toSegments(first).flatMap((segments) =>
+    toSegments(second).map((others) => getSharedPaths(segments, others))
+  );
+  const patterns = [...new Set(results.flatMap((item) => item.patterns))].map(
+    anchorRootOnlyPattern
+  );
+  const result = {
+    patterns: removeCoveredPatterns(patterns),
+    isComplete: results.every(({ isComplete }) => isComplete),
+  };
+  sharedCache.set(key, result);
+  return result;
 }
 
-/** Whether the patterns are known to match no common file. */
-export function areDisjointPatterns(first: string, second: string): boolean {
-  return (
-    isSimplePattern(first) &&
-    isSimplePattern(second) &&
-    (isLiteralPath(first) || isLiteralPath(second)) &&
-    getSharedPattern(first, second) === undefined
+/** Remove patterns that others cover, and join those that only differ in their extension. */
+export function simplifyPatterns(patterns: string[]): string[] {
+  const extensions = new Map<string, string[]>();
+  for (const pattern of removeCoveredPatterns(patterns)) {
+    const extension = /(?<=\.)\w+$/.exec(pattern)?.[0] ?? '';
+    const stem = pattern.slice(0, pattern.length - extension.length);
+    extensions.set(stem, [...(extensions.get(stem) ?? []), extension]);
+  }
+  return [...extensions].map(([stem, items]) =>
+    items.length > 1 ? `${stem}{${items.join(',')}}` : stem + items[0]
   );
 }

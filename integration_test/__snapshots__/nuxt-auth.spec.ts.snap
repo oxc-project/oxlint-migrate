@@ -3946,7 +3946,13 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "no-useless-constructor": "off",
           "no-var": "error",
           "no-with": "off",
-          "prefer-const": "error",
+          "prefer-const": [
+            "error",
+            {
+              "destructuring": "all",
+              "ignoreReadBeforeAssign": true,
+            },
+          ],
           "prefer-rest-params": "error",
           "prefer-spread": "error",
           "typescript/ban-ts-comment": [
@@ -4007,23 +4013,6 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "**/*.md",
         ],
         "files": [
-          "**/*.vue",
-        ],
-        "rules": {
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
-        },
-      },
-      {
-        "excludeFiles": [
-          "**/*.md",
-        ],
-        "files": [
           "**/*",
         ],
         "rules": {
@@ -4067,6 +4056,28 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "vitest/no-import-node-test": "error",
           "vitest/prefer-hooks-in-order": "error",
           "vitest/prefer-lowercase-title": "error",
+        },
+      },
+      {
+        "files": [
+          "**/__tests__/**/*.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.spec.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.test.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.bench.{ts,cts,mts,tsx,ctsx,mtsx}",
+          "**/*.benchmark.{ts,cts,mts,tsx,ctsx,mtsx}",
+        ],
+        "plugins": [
+          "typescript",
+        ],
+        "rules": {
+          "no-unused-expressions": [
+            "error",
+            {
+              "allowShortCircuit": true,
+              "allowTaggedTemplates": true,
+              "allowTernary": true,
+            },
+          ],
         },
       },
       {
@@ -4133,16 +4144,41 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "no-console": "off",
           "no-labels": "off",
           "no-lone-blocks": "off",
-          "no-redeclare": "off",
+          "no-redeclare": [
+            "error",
+            {
+              "builtinGlobals": false,
+            },
+          ],
           "no-unused-expressions": "off",
           "no-unused-labels": "off",
           "no-unused-vars": "off",
-          "no-use-before-define": "off",
+          "no-use-before-define": [
+            "error",
+            {
+              "classes": false,
+              "functions": false,
+              "variables": true,
+            },
+          ],
           "typescript/consistent-type-imports": "off",
           "typescript/explicit-function-return-type": "off",
           "typescript/no-namespace": "off",
           "typescript/no-require-imports": "off",
           "unicode-bom": "off",
+        },
+      },
+      {
+        "files": [
+          "**/*.md/**/*.vue",
+          "**/*.md/**/*.{ts,cts,mts,tsx,ctsx,mtsx}",
+        ],
+        "plugins": [
+          "typescript",
+        ],
+        "rules": {
+          "no-redeclare": "off",
+          "no-use-before-define": "off",
         },
       },
       {

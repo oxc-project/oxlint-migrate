@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import {
-  areDisjointPatterns,
   coversPatterns,
-  getSharedPattern,
+  getSharedPatterns,
   hasUnsupportedExtglobPattern,
   intersectFilePatterns,
   rewriteGlobPattern,
+  simplifyPatterns,
 } from './glob.js';
 
 describe('intersectFilePatterns', () => {
@@ -81,35 +81,56 @@ describe('coversPatterns', () => {
     [['./*.js'], ['src/a.js'], false],
     [['a?.js'], ['a*.js'], false],
     [['**/*.js'], ['**/*.js', '**/*.ts'], false],
-    [['**/*.[jt]s'], ['**/*.js'], false],
+    [['**/*.[jt]s'], ['**/*.js'], true],
+    [['**/*.{,[cm]}js'], ['**/*.mjs', '**/*.js'], true],
+    [['**/*.[!j]s'], ['**/*.ts'], false],
     [['a.js'], ['abjs'], false],
     [['foo**bar.js'], ['foo/bar.js'], false],
     [['foo**'], ['foo/a.js'], false],
+    [['src/**/?'], ['src/**'], false],
+    [['src/**/??'], ['src/**'], false],
+    [['src/**/?*'], ['src/**'], true],
   ])('%j covers %j: %s', (patterns, others, expected) => {
     expect(coversPatterns(patterns, others)).toBe(expected);
   });
 });
 
-describe('getSharedPattern', () => {
+describe('getSharedPatterns', () => {
   test.each([
-    ['**/*.js', 'a.js', 'a.js'],
-    ['src/**', '**/*.js', 'src/**/*.js'],
-    ['**/*.test.js', 'src/**/*.js', 'src/**/*.test.js'],
-    ['src/**/*.ts', '**/*.js', undefined],
-    ['a.js', 'b.js', undefined],
-  ])('%s and %s: %s', (first, second, expected) => {
-    expect(getSharedPattern(first, second)).toBe(expected);
+    ['**/*.js', 'a.js', ['a.js']],
+    ['src/**', '**/*.js', ['src/**/*.js']],
+    ['**/*.test.js', 'src/**/*.js', ['src/**/*.test.js']],
+    ['src/*/*.js', 'src/nested/**/*.js', ['src/nested/*.js']],
+    ['a/**/*.js', '**/b/*.js', ['a/**/b/*.js']],
+    ['**/test-*.js', '**/*.spec.js', ['**/test-*.spec.js']],
+    ['ab*', '*bc', ['./ab*bc', './abc']],
+    ['**/*.{js,ts}', 'src/*.{ts,tsx}', ['src/*.ts']],
+    ['src/**/*.ts', '**/*.js', []],
+    ['a.js', 'b.js', []],
+    ['*.js', 'src/**', []],
+  ])('%s and %s: %j', (first, second, patterns) => {
+    const expected = { patterns, isComplete: true };
+    expect(getSharedPatterns(first, second)).toEqual(expected);
+    expect(getSharedPatterns(second, first)).toEqual(expected);
+  });
+
+  test.each([
+    ['a?*.js', '*b.js'],
+    ['[a-c].js', 'a.js'],
+  ])('%s and %s can share unknown files', (first, second) => {
+    expect(getSharedPatterns(first, second).isComplete).toBe(false);
   });
 });
 
-describe('areDisjointPatterns', () => {
-  test.each([
-    ['a.js', 'b.js', true],
-    ['a.js', 'src/**', true],
-    ['./a.js', '**/*.js', false],
-    ['**/*.js', '**/*.ts', false],
-    ['a.js', '[ab].js', false],
-  ])('%s and %s: %s', (first, second, expected) => {
-    expect(areDisjointPatterns(first, second)).toBe(expected);
-  });
+test('simplifyPatterns', () => {
+  expect(
+    simplifyPatterns([
+      '**/*.test.ts',
+      'src/**/*.test.ts',
+      'a.js',
+      '**/*.test.tsx',
+      'a.js',
+      'bin/cli',
+    ])
+  ).toEqual(['**/*.test.{ts,tsx}', 'a.js', 'bin/cli']);
 });

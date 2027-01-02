@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { defineConfig } from 'eslint/config';
 import main from './index.js';
@@ -733,7 +734,7 @@ describe('main', () => {
             rules: { eqeqeq: ['error', 'smart'] },
           },
           {
-            files: ['./c.js', './a.js'],
+            files: ['./a.js', './c.js'],
             rules: { eqeqeq: ['error', 'always'] },
           },
           {
@@ -816,6 +817,110 @@ describe('main', () => {
             rules: { eqeqeq: 'warn' },
           },
         ],
+      },
+    ],
+    [
+      'resolves an absolute `basePath` and `..`',
+      [
+        { basePath: path.resolve('src'), rules: { eqeqeq: 'error' } },
+        { basePath: 'src/../other', rules: { eqeqeq: 'warn' } },
+        { basePath: 'app/[id]', rules: { eqeqeq: 'off' } },
+        { basePath: path.resolve(), rules: { 'no-debugger': 'error' } },
+        { basePath: '../outside', rules: { 'no-debugger': 'off' } },
+      ],
+      {
+        rules: { 'no-debugger': 'error' },
+        overrides: [
+          { files: ['src/**/*'], rules: { eqeqeq: 'error' } },
+          { files: ['other/**/*'], rules: { eqeqeq: 'warn' } },
+          { files: ['app/\\[id\\]/**/*'], rules: { eqeqeq: 'off' } },
+        ],
+      },
+    ],
+    [
+      'supports AND patterns and `!` ignores with `basePath`',
+      [
+        {
+          basePath: 'src',
+          files: [['**/*.js', 'nested/**/*.js']],
+          rules: { eqeqeq: 'error' },
+        },
+        {
+          basePath: 'src',
+          ignores: ['**/*.js', '!nested/a.js'],
+          rules: { 'no-debugger': 'error' },
+        },
+      ],
+      {
+        overrides: [
+          { files: ['src/nested/**/*.js'], rules: { eqeqeq: 'error' } },
+          {
+            files: ['src/**/*'],
+            excludeFiles: ['src/**/*.js'],
+            rules: { 'no-debugger': 'error' },
+          },
+          { files: ['src/nested/a.js'], rules: { 'no-debugger': 'error' } },
+        ],
+      },
+    ],
+    [
+      'keeps options when another pattern of the same config is unrelated',
+      [
+        {
+          files: ['**/*.js', '**/*.ts'],
+          ignores: ['a.js'],
+          rules: { eqeqeq: ['warn', 'smart'] },
+        },
+        { files: ['**/a.js'], rules: { eqeqeq: 'error' } },
+      ],
+      {
+        overrides: [
+          {
+            files: ['**/*.js', '**/*.ts'],
+            excludeFiles: ['./a.js'],
+            rules: { eqeqeq: ['warn', 'smart'] },
+          },
+          { files: ['**/a.js'], rules: { eqeqeq: 'error' } },
+          {
+            files: ['**/a.js'],
+            excludeFiles: ['./a.js'],
+            rules: { eqeqeq: ['error', 'smart'] },
+          },
+        ],
+      },
+    ],
+    [
+      'keeps a core rule in the files that two globs share',
+      [
+        { files: ['src/*/*.js'], rules: { [core]: 'error' } },
+        { files: ['src/nested/**/*.js'], rules: { [tsRule]: 'off' } },
+      ],
+      {
+        overrides: [
+          { files: ['src/*/*.js'], rules: { [core]: 'error' } },
+          {
+            files: ['src/nested/**/*.js'],
+            plugins: ['typescript'],
+            rules: { [core]: 'off' },
+          },
+          { files: ['src/nested/*.js'], rules: { [core]: 'error' } },
+        ],
+      },
+    ],
+    [
+      'turns a rule off in some files of a config that sets its other name',
+      [
+        {
+          files: ['**/a*.js', 'src/**/*.js'],
+          rules: { [core]: ['error', unusedVarsOptions] },
+        },
+        { files: ['test/*.js'], rules: { [tsRule]: 'off' } },
+        { files: ['**/a*.js'], rules: { [core]: 'off' } },
+      ],
+      {
+        overrides: expect.arrayContaining([
+          { files: ['**/a*.js'], rules: { [core]: 'off' } },
+        ]),
       },
     ],
     [
@@ -930,6 +1035,22 @@ describe('main', () => {
       );
 
       expect(overrides).toEqual([existing]);
+    });
+
+    test('does not add values again when cleanup joined their files', async () => {
+      const overrides = await migrate(
+        [
+          { files: ['a.js'], rules: { 'no-debugger': 'error' } },
+          { files: ['b.js'], rules: { 'no-debugger': 'error' } },
+          { files: js, rules: { eqeqeq: 'error' } },
+        ],
+        []
+      );
+
+      expect(overrides).toEqual([
+        { files: ['./a.js', './b.js'], rules: { 'no-debugger': 'error' } },
+        { files: js, rules: { eqeqeq: 'error' } },
+      ]);
     });
 
     test('keeps the ESLint order of new globals', async () => {

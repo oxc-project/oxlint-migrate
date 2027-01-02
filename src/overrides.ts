@@ -19,20 +19,32 @@ export const createOverrideMerger = (
     .map((override) => ({
       override,
       // copies, because migrated values are added to `override`
-      rules: new Set(Object.keys(override.rules ?? {}).map(getRuleName)),
+      rules: new Map(
+        Object.entries(override.rules ?? {}).map(([rule, value]) => [
+          getRuleName(rule),
+          value,
+        ])
+      ),
       env: new Set(Object.keys(override.env ?? {})),
       globals: new Set(Object.keys(override.globals ?? {})),
     }));
   return {
-    /** Remove the rules that an existing override sets for the same files. */
+    /**
+     * Remove the rules that an existing override sets for the same files.
+     * An earlier migration can have joined the files of several overrides, so also look for the same value for more files.
+     */
     removeExistingRules: (migrated: OxlintConfigOverride): void => {
-      const matches = existing.filter(({ override }) =>
-        hasSameFiles(override, migrated)
-      );
-      for (const rule of Object.keys(migrated.rules ?? {})) {
-        if (matches.some(({ rules }) => rules.has(getRuleName(rule)))) {
-          delete migrated.rules![rule];
-        }
+      for (const [rule, value] of Object.entries(migrated.rules ?? {})) {
+        const name = getRuleName(rule);
+        const isExisting = existing.some(
+          ({ override, rules }) =>
+            rules.has(name) &&
+            (hasSameFiles(override, migrated) ||
+              (isEqualDeep(override.excludeFiles, migrated.excludeFiles) &&
+                isEqualDeep(rules.get(name), value) &&
+                migrated.files.every((file) => override.files.includes(file))))
+        );
+        if (isExisting) delete migrated.rules![rule];
       }
     },
 

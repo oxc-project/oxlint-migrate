@@ -1,3 +1,4 @@
+import path from 'node:path';
 import * as rules from './generated/rules.js';
 import type {
   ESLint,
@@ -21,10 +22,10 @@ import {
 } from './jsPlugins.js';
 import { processConfigFiles } from './files.js';
 import {
-  areDisjointPatterns,
   coversPatterns,
-  getSharedPattern,
+  getSharedPatterns,
   isLiteralPath,
+  simplifyPatterns,
 } from './glob.js';
 import { buildUnsupportedRuleExplanations, isEqualDeep } from './utilities.js';
 
@@ -196,6 +197,11 @@ const mergeRuleConfig = (
 const hasOptions = (value: unknown): boolean =>
   Array.isArray(value) && value.length > 1;
 
+const isDisjointPattern = (first: string, second: string): boolean => {
+  const { patterns, isComplete } = getSharedPatterns(first, second);
+  return isComplete && patterns.length === 0;
+};
+
 const hasNegatedPattern = (patterns: string[]): boolean =>
   patterns.some((pattern) => pattern.startsWith('!'));
 
@@ -204,8 +210,7 @@ const coversFilesOf = (
   config: ESLint.Config,
   other: ESLint.Config
 ): boolean => {
-  const { files, ignores, basePath } = config;
-  if (basePath && basePath !== other.basePath) return false;
+  const { files, ignores } = config;
   if (files === undefined) return true;
   if (other.files === undefined) return false;
   const otherFiles = processConfigFiles(other.files);
@@ -218,7 +223,7 @@ const coversFilesOf = (
         ignores.every(
           (pattern) =>
             coversPatterns(otherIgnores, [pattern]) ||
-            otherFiles.every((file) => areDisjointPatterns(pattern, file))
+            otherFiles.every((file) => isDisjointPattern(pattern, file))
         )))
   );
 };
@@ -231,76 +236,73 @@ const withFiles = (
 
 /**
  * Split `other` into the files that `config` also applies to, one config for each pattern,
- * and the files for which that is unknown.
+ * and the patterns that can share more files with it.
  */
 const splitSharedFiles = (
   other: ESLint.Config,
   config: ESLint.Config
-): ESLint.Config[] => {
+): { shared: ESLint.Config[]; unknown?: ESLint.Config } => {
   const ignores = [
     ...new Set([...(other.ignores ?? []), ...(config.ignores ?? [])]),
   ];
-  if (hasNegatedPattern(ignores)) return [other];
-  const files = processConfigFiles(config.files);
+  if (hasNegatedPattern(ignores)) return { shared: [], unknown: other };
   const shared = new Set<string>();
-  const unknown: string[] = [];
+  const unknown = new Set<string>();
   for (const pattern of processConfigFiles(other.files)) {
-    for (const file of files) {
-      const both = getSharedPattern(pattern, file);
-      if (both !== undefined) shared.add(both);
-    }
-    if (
-      !coversPatterns(files, [pattern]) &&
-      !files.every(
-        (file) =>
-          coversPatterns([pattern], [file]) ||
-          areDisjointPatterns(pattern, file)
-      )
-    ) {
-      unknown.push(pattern);
+    for (const file of processConfigFiles(config.files)) {
+      const { patterns, isComplete } = getSharedPatterns(pattern, file);
+      for (const item of patterns) shared.add(item);
+      if (!isComplete) unknown.add(pattern);
     }
   }
-  const configs = [...shared]
-    .map((pattern) => withFiles(other, [pattern], ignores))
-    .filter(
-      (item) => coversFilesOf(other, item) && coversFilesOf(config, item)
-    );
-  return unknown.length > 0
-    ? [...configs, { ...other, files: unknown }]
-    : configs;
+  return {
+    shared: [...shared]
+      .filter((pattern) => !coversPatterns(ignores, [pattern]))
+      .map((pattern) => withFiles(other, [pattern], ignores)),
+    unknown: unknown.size > 0 ? withFiles(other, [...unknown]) : undefined,
+  };
 };
 
-const mayShareFiles = (a: ESLint.Config, b: ESLint.Config): boolean =>
-  processConfigFiles(a.files).some((file) =>
-    processConfigFiles(b.files).some(
-      (other) => !areDisjointPatterns(file, other)
-    )
-  );
+const mayShareFiles = (a: ESLint.Config, b: ESLint.Config): boolean => {
+  const { shared, unknown } = splitSharedFiles(a, b);
+  return shared.length > 0 || unknown !== undefined;
+};
 
-/** Oxlint has no `basePath`, so add it to the patterns. */
-const applyBasePath = (config: ESLint.Config): ESLint.Config => {
+/** Oxlint has no `basePath`, so add it to the patterns. Returns nothing if the config can't apply to any file. */
+const applyBasePath = (config: ESLint.Config): ESLint.Config[] => {
   const { basePath, files, ignores, ...rest } = config;
-  // It is unknown which directory an absolute path is relative to.
-  if (!basePath || /^(?:\/|[a-z]:|\.\.)|[*?[\]{}()!\\]/i.test(basePath)) {
-    return config;
+  if (!basePath) return [config];
+  const directory = path
+    .relative(process.cwd(), path.resolve(basePath))
+    .replaceAll(path.sep, '/');
+  // The project is inside of `basePath`.
+  if (/^(?:\.\.(?:\/|$))*$/.test(directory)) {
+    return [{ ...rest, ...(files && { files }), ...(ignores && { ignores }) }];
   }
-  const directory = basePath.replace(/^(?:\.(?:\/|$))+|\/+$/g, '');
+  if (directory.startsWith('../') || path.isAbsolute(directory)) return [];
+
+  const escaped = directory.replace(/[*?{}[\]!\\]/g, String.raw`\$&`);
   const add = <T>(pattern: T): T | string => {
-    if (typeof pattern !== 'string' || !directory) return pattern;
-    const [, negated, path] = /^(!?)(?:\.\/)?(.*)$/s.exec(pattern)!;
-    return `${negated}${directory}/${path}`;
+    if (typeof pattern !== 'string') return pattern;
+    const [, negated, file] = /^(!?)(?:\.\/)?(.*)$/s.exec(pattern)!;
+    return `${negated}${escaped}/${file}`;
   };
-  const isGlobalIgnores = Object.keys(rest).every((key) => key === 'name');
+  const isGlobalIgnores = Object.entries(rest).every(
+    ([key, value]) => key === 'name' || value === undefined
+  );
   const result: ESLint.Config = { ...rest };
   if (ignores) result.ignores = ignores.map(add);
   if (files) {
-    result.files = [files]
-      .flat()
-      .map((file) => (Array.isArray(file) ? file.map(add) : add(file)));
-  } else if (directory && !isGlobalIgnores) {
-    result.files = [`${directory}/**/*`];
+    result.files = [files].flat().map((file) => {
+      if (!Array.isArray(file)) return add(file);
+      // Reduce patterns that all have to match first. Unsupported ones are reported later.
+      const [pattern] = processConfigFiles([file]);
+      return pattern === undefined ? file : add(pattern);
+    });
+  } else if (!isGlobalIgnores) {
+    result.files = [`${escaped}/**/*`];
   }
-  return result;
+  return [result];
 };
 
 /**
@@ -391,6 +393,9 @@ export const getOxlintRuleName = (rule: string, options?: Options): string => {
     : normalizeRuleToCanonical(name);
 };
 
+// Avoids a huge output for many overlapping patterns.
+const MAX_SHARED_FILES = 100;
+
 /**
  * Give each rule the value that ESLint ends up with for the files of its config,
  * because `--merge` keeps the first value it finds for a built-in rule.
@@ -400,8 +405,8 @@ export const resolveRuleOrder = (
   options: Options
 ): ESLint.Config[] => {
   configs = configs
-    .map(applyBasePath)
     .flatMap(splitLocalIgnores)
+    .flatMap(applyBasePath)
     // The same object can be listed twice, so give each entry its own.
     .map((config) => Object.assign({}, config));
   configs = configs.map((config, index) =>
@@ -448,92 +453,117 @@ export const resolveRuleOrder = (
     config: ESLint.Config,
     names: string[],
     value: unknown,
-    isLowered: boolean
+    isLowered: boolean,
+    laterRoot: ESLint.Config[]
   ): ESLint.Config[] => {
-    const index = ruleConfigs.indexOf(config);
+    // `config` replaces a value of `other`, but keeps its options if it sets none.
+    // With two names, the value also depends on the other one.
+    const isReplaced = (name: string, other: ESLint.Config) =>
+      names.length === 1 &&
+      Object.hasOwn(config.rules!, name) &&
+      (hasOptions(config.rules![name]) ||
+        !hasOptions(other.rules![name]) ||
+        (isOffValue(config.rules![name]) &&
+          !laterRoot.some(({ rules }) => Object.hasOwn(rules!, name))));
     const earlier = ruleConfigs
-      .slice(0, index)
+      .slice(0, ruleConfigs.indexOf(config))
       .filter(
         (other) =>
           other.files &&
           !coversFilesOf(other, config) &&
-          names.some((name) => Object.hasOwn(other.rules!, name))
+          names.some(
+            (name) =>
+              Object.hasOwn(other.rules!, name) && !isReplaced(name, other)
+          )
       )
-      .flatMap((other) => splitSharedFiles(other, config))
-      .concat(
-        // Each path of `config` can have another value.
-        processConfigFiles(config.files)
-          .filter(isLiteralPath)
-          .map((file) => withFiles(config, [file]))
-      );
-    const isForAllFiles = processConfigFiles(config.files).includes('**/*');
-    const repeated: ESLint.Config[] = [];
-    for (const [i, other] of earlier.entries()) {
-      const following = earlier.slice(i + 1);
-      // The last config with the same files has the final value.
-      if (
-        following.some(
-          (next) => coversFilesOf(next, other) && coversFilesOf(other, next)
-        )
-      ) {
-        continue;
-      }
-      const isNarrower = coversFilesOf(config, other);
-      const final = resolveStrictest(
+      .map((other) => splitSharedFiles(other, config));
+    if (names.length === 1 && earlier.length === 0) return [];
+    const resolveFinal = (files: ESLint.Config) =>
+      resolveStrictest(
         names,
-        ruleConfigs.filter((applied) => coversFilesOf(applied, other))
+        ruleConfigs.filter((applied) => coversFilesOf(applied, files))
       );
-      // When it is unknown whether the files overlap, only keep a later root config from lowering the earlier value.
-      const isReplaced = isNarrower
-        ? !isSameRuleConfig(final.value, value)
-        : (isLowered || isForAllFiles) &&
-          !Object.hasOwn(config.rules!, final.name) &&
-          getStrictness(final.value) > getStrictness(value);
-      // Repeating a config would undo those after it, so repeat them too, if their value is known.
-      const isSafe = following.every(
-        (next) =>
-          coversFilesOf(next, other) ||
-          coversFilesOf(config, next) ||
-          !mayShareFiles(next, other)
-      );
+
+    // Broader files go first, each set of files once.
+    const known: ESLint.Config[] = [];
+    const addKnown = (item: ESLint.Config) => {
+      if (known.some((a) => coversFilesOf(a, item) && coversFilesOf(item, a))) {
+        return;
+      }
+      const position = known.findIndex((next) => coversFilesOf(item, next));
+      known.splice(position === -1 ? known.length : position, 0, item);
+    };
+    // Each pattern of `config` can have another value.
+    for (const file of processConfigFiles(config.files)) {
+      if (isLiteralPath(file) || earlier.every(({ unknown }) => !unknown)) {
+        addKnown(withFiles(config, [file]));
+      }
+    }
+    for (const { shared } of earlier) {
+      for (const item of shared) {
+        // Files that more than two configs share can have another value, too.
+        const overlaps = known.flatMap(
+          (other) => splitSharedFiles(other, item).shared
+        );
+        addKnown(item);
+        if (known.length < MAX_SHARED_FILES) overlaps.forEach(addKnown);
+      }
+    }
+
+    const repeated: ESLint.Config[] = [];
+    const repeat = (
+      { files, ignores, plugins }: ESLint.Config,
+      final: ReturnType<typeof resolveFinal>
+    ) =>
+      repeated.push({
+        files,
+        ignores,
+        plugins: { ...config.plugins, ...plugins },
+        rules: { [final.name]: (final.value ?? 'off') as ESLint.RuleConfig },
+      });
+
+    // When it is unknown which files overlap, only keep a later root config from lowering the earlier value.
+    for (const [index, { unknown }] of earlier.entries()) {
+      if (!unknown || !isLowered) continue;
+      const final = resolveFinal(unknown);
       if (
-        (isReplaced && isSafe) ||
-        (isNarrower && repeated.some((item) => mayShareFiles(item, other)))
+        !Object.hasOwn(config.rules!, final.name) &&
+        getStrictness(final.value) > getStrictness(value) &&
+        // Repeating it would undo the configs after it.
+        earlier
+          .slice(index + 1)
+          .every((next) => !next.unknown && next.shared.length === 0)
       ) {
-        const { files, ignores, basePath } = other;
-        const repeat: ESLint.Config = {
-          files,
-          ignores,
-          basePath,
-          plugins: { ...config.plugins, ...other.plugins },
-          rules: { [final.name]: final.value as ESLint.RuleConfig },
-        };
-        // Broader files go first.
-        const position = repeated.findIndex((next) =>
-          coversFilesOf(repeat, next)
-        );
-        repeated.splice(
-          position === -1 ? repeated.length : position,
-          0,
-          repeat
-        );
+        repeat(unknown, final);
+      }
+    }
+    for (const item of known) {
+      const final = resolveFinal(item);
+      if (
+        !isSameRuleConfig(final.value, value) ||
+        repeated.some((other) => mayShareFiles(other, item))
+      ) {
+        repeat(item, final);
       }
     }
     // Join neighbors that only differ in their files.
-    return repeated.reduce<ESLint.Config[]>((joined, item) => {
+    const joined: ESLint.Config[] = [];
+    for (const item of repeated) {
       const last = joined.at(-1);
       if (
         last &&
         isEqualDeep(last.rules, item.rules) &&
-        isEqualDeep(last.ignores, item.ignores) &&
-        last.basePath === item.basePath
+        isEqualDeep(last.ignores, item.ignores)
       ) {
         last.files = [...last.files!, ...item.files!];
       } else {
         joined.push(item);
       }
-      return joined;
-    }, []);
+    }
+    for (const item of joined) {
+      item.files = simplifyPatterns(processConfigFiles(item.files));
+    }
+    return joined;
   };
 
   return configs.flatMap((config) => {
@@ -586,7 +616,10 @@ export const resolveRuleOrder = (
           (other) =>
             Object.hasOwn(other.rules!, strictest.name) &&
             (applied.includes(other) ||
-              ((config.files || config.basePath) && earlier.includes(other)))
+              // The value for known files is corrected below.
+              (config.files &&
+                earlier.includes(other) &&
+                splitSharedFiles(other, config).unknown))
         );
         const others = setters.slice(
           setters.findLastIndex((other) => applied.includes(other)) + 1
@@ -608,14 +641,29 @@ export const resolveRuleOrder = (
           own,
           applied.filter((other) => !laterRoot.includes(other))
         );
-        repeated.push(
-          ...getConfigsToRepeat(
-            config,
-            names,
-            result.value,
-            getStrictness(before.value) > getStrictness(result.value)
-          )
+        const items = getConfigsToRepeat(
+          config,
+          names,
+          result.value,
+          getStrictness(before.value) > getStrictness(result.value),
+          laterRoot
         );
+        // Add the rule to configs with the same files, in the same order.
+        let position = 0;
+        for (const item of items) {
+          const index = repeated.findIndex(
+            ({ files, ignores }, i) =>
+              i >= position &&
+              isEqualDeep(files, item.files) &&
+              isEqualDeep(ignores, item.ignores)
+          );
+          if (index === -1) {
+            position = repeated.push(item);
+          } else {
+            Object.assign(repeated[index].rules!, item.rules);
+            position = index + 1;
+          }
+        }
       }
     }
     return [{ ...config, rules }, ...repeated];
