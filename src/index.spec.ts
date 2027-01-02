@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { defineConfig } from 'eslint/config';
 import main from './index.js';
-import type { ESLint } from './types.js';
+import type { ESLint, OxlintConfig, OxlintConfigOverride } from './types.js';
 import { DefaultReporter } from './reporter.js';
 import globals from 'globals';
 
@@ -570,6 +570,191 @@ describe('main', () => {
 
     expect(result.overrides).toBeUndefined();
     expect(result.rules?.['no-unused-vars']).toBe('off');
+  });
+
+  const noDefaults = { categories: { correctness: 'off' } } as const;
+  const testJs = ['**/*.test.js'];
+
+  test.each([
+    [
+      'keeps a rule of files that a later config ignores and a `!` pattern brings back',
+      [
+        { files: testJs, rules: { eqeqeq: 'error' } },
+        { ignores: testJs, rules: { eqeqeq: 'off' } },
+        { ignores: ['!**/*.test.js'] },
+      ],
+      undefined,
+      [
+        { files: testJs, rules: { eqeqeq: 'error' } },
+        { files: ['**/*'], excludeFiles: testJs, rules: { eqeqeq: 'off' } },
+      ],
+    ],
+    [
+      'turns off a rule in all files except those that a `!` pattern brings back',
+      [
+        { rules: { eqeqeq: 'error' } },
+        { ignores: testJs, rules: { eqeqeq: 'off' } },
+        { ignores: ['!**/*.test.js'] },
+      ],
+      'error',
+      [{ files: ['**/*'], excludeFiles: testJs, rules: { eqeqeq: 'off' } }],
+    ],
+    [
+      'removes a rule when the files that a later config ignores stay ignored',
+      [
+        { ignores: ['!**/*.test.js'] },
+        { files: ['**/*.js'], rules: { eqeqeq: 'error' } },
+        { ignores: testJs, rules: { eqeqeq: 'off' } },
+      ],
+      undefined,
+      undefined,
+    ],
+  ] satisfies [string, ESLint.Config[], unknown, unknown][])(
+    'merge %s',
+    async (_, configs, rule, overrides) => {
+      const result = await main(configs, { ...noDefaults }, { merge: true });
+
+      expect(result.rules?.eqeqeq).toBe(rule);
+      expect(result.overrides).toEqual(overrides);
+    }
+  );
+
+  test.each([
+    ['the same files and more', ['a.js'], ['a.js', 'b.js']],
+    ['files that may overlap', ['**/*.test.js'], ['**/*.js']],
+    ['all files', ['**/*.js'], ['**/*']],
+  ])(
+    'merge keeps a core error when a later TypeScript rule for %s is lowered',
+    async (_, narrow, broad) => {
+      const result = await main(
+        [
+          { files: narrow, rules: { [core]: 'error' } },
+          { files: broad, rules: { [tsRule]: ['error', unusedVarsOptions] } },
+          { rules: { [tsRule]: 'warn' } },
+        ],
+        { ...noDefaults },
+        { merge: true }
+      );
+
+      const toOxlint = (files: string[]) =>
+        files.map((file) => (file.includes('/') ? file : `./${file}`));
+      expect(
+        result.overrides?.map(({ files, rules }) => [files, rules?.[core]])
+      ).toEqual([
+        [toOxlint(narrow), 'error'],
+        [toOxlint(broad), ['warn', unusedVarsOptions]],
+        [toOxlint(narrow), 'error'],
+      ]);
+    }
+  );
+
+  test('merge keeps a core error when other files set the same error in between', async () => {
+    const result = await main(
+      [
+        { files: ['a.js', 'b.js'], rules: { [core]: 'error' } },
+        { files: ['b.js'], rules: { [core]: 'error' } },
+        { files: ['a.js'], rules: { [tsRule]: 'warn' } },
+      ],
+      { ...noDefaults },
+      { merge: true }
+    );
+
+    expect(result.overrides).toEqual([
+      { files: ['./a.js', './b.js'], rules: { [core]: 'error' } },
+    ]);
+  });
+
+  test.each([undefined, true])(
+    'merge accepts a rule named `constructor` (typeAware: %s)',
+    async (typeAware) => {
+      const result = await main(
+        [
+          { rules: { constructor: 'off', eqeqeq: 'error' } },
+          { files: ts, rules: { constructor: 'off' } },
+        ],
+        { ...noDefaults },
+        { merge: true, typeAware }
+      );
+
+      expect(result.rules).toEqual({ eqeqeq: 'error' });
+    }
+  );
+
+  describe('merge with an existing override for the same files', () => {
+    const js = ['**/*.js'];
+    const migrate = async (
+      configs: ESLint.Config[],
+      overrides: OxlintConfigOverride[]
+    ) => {
+      const run = (config: OxlintConfig) =>
+        main(structuredClone(configs), structuredClone(config), {
+          merge: true,
+        });
+      const result = await run({ ...noDefaults, overrides });
+      // A second migration changes nothing.
+      expect(await run(result)).toEqual(result);
+      return result.overrides;
+    };
+
+    test('adds new rules and keeps existing values', async () => {
+      const overrides = await migrate(
+        [
+          {
+            files: js,
+            languageOptions: { globals: { foo: 'readonly', bar: 'readonly' } },
+            rules: { eqeqeq: 'error', 'no-debugger': 'warn' },
+          },
+          { files: js, rules: { 'no-debugger': 'error' } },
+        ],
+        [{ files: js, globals: { foo: 'off' }, rules: { eqeqeq: 'warn' } }]
+      );
+
+      expect(overrides).toEqual([
+        {
+          files: js,
+          globals: { foo: 'off', bar: 'readonly' },
+          rules: { eqeqeq: 'warn', 'no-debugger': 'error' },
+        },
+      ]);
+    });
+
+    test('keeps existing values that have another name in ESLint', async () => {
+      const existing: OxlintConfigOverride = {
+        files: ts,
+        plugins: ['typescript'],
+        rules: { [core]: 'warn', 'typescript/no-explicit-any': 'off' },
+      };
+      const overrides = await migrate(
+        [
+          {
+            files: ts,
+            rules: {
+              [tsRule]: 'error',
+              '@typescript-eslint/no-explicit-any': 'error',
+            },
+          },
+        ],
+        [structuredClone(existing)]
+      );
+
+      expect(overrides).toEqual([existing]);
+    });
+
+    test('keeps the ESLint order of new rules', async () => {
+      const overrides = await migrate(
+        [
+          { files: testJs, rules: { 'no-debugger': 'off' } },
+          { files: js, rules: { 'no-debugger': 'error' } },
+        ],
+        [{ files: js, rules: { eqeqeq: 'warn' } }]
+      );
+
+      expect(overrides).toEqual([
+        { files: js, rules: { eqeqeq: 'warn' } },
+        { files: testJs, rules: { 'no-debugger': 'off' } },
+        { files: js, rules: { 'no-debugger': 'error' } },
+      ]);
+    });
   });
 
   test('2 basic configs', async () => {

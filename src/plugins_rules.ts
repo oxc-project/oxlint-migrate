@@ -216,18 +216,73 @@ const coversFilesOf = (
   if (other.files === undefined) return false;
   const own = processConfigFiles(files);
   return (
-    processConfigFiles(other.files).every((file) => own.includes(file)) &&
+    (own.includes('**/*') ||
+      processConfigFiles(other.files).every((file) => own.includes(file))) &&
     (!ignores?.length || isEqualDeep(ignores, other.ignores))
   );
+};
+
+/**
+ * A config with `ignores` and `rules` but no `files` goes into the root config, and its `ignores` into `ignorePatterns`,
+ * so Oxlint never sees the files it skips. If a `!` pattern brings them back, turn its rules into an override instead.
+ */
+const splitReincludedIgnores = (
+  configs: ESLint.Config[],
+  ignorePatterns: string[] = []
+): ESLint.Config[] => {
+  // The order in which `transformIgnorePatterns` writes them
+  const patterns = [
+    ...new Set([
+      ...ignorePatterns,
+      ...configs.flatMap(({ files, ignores }) =>
+        files ? [] : (ignores ?? [])
+      ),
+    ]),
+  ];
+  return configs.flatMap((config) => {
+    const { files, ignores, rules } = config;
+    if (
+      files ||
+      !rules ||
+      !ignores?.length ||
+      // `excludeFiles` can't express these
+      ignores.some((pattern) => pattern.startsWith('!'))
+    ) {
+      return [config];
+    }
+    const first = Math.min(...ignores.map((item) => patterns.indexOf(item)));
+    if (!patterns.slice(first).some((pattern) => pattern.startsWith('!'))) {
+      return [config];
+    }
+    const { name, basePath, plugins } = config;
+    return [
+      { ...config, rules: undefined },
+      { name, basePath, plugins, files: ['**/*'], ignores, rules },
+    ];
+  });
 };
 
 const getStrictness = (value: unknown): number =>
   isErrorValue(value) ? 2 : isWarnValue(value) ? 1 : 0;
 
+const isSameRuleConfig = (a: unknown, b: unknown): boolean => {
+  const strictness = getStrictness(a);
+  if (strictness !== getStrictness(b)) return false;
+  const getOptions = (value: unknown) =>
+    Array.isArray(value) ? value.slice(1) : [];
+  // Options don't matter when the rule is off.
+  return strictness === 0 || isEqualDeep(getOptions(a), getOptions(b));
+};
+
+// `Object.hasOwn`, because a rule can be called `constructor`.
+const toTypeAwareRule = (rule: string): string =>
+  Object.hasOwn(eslintRulesToTypescriptEquivalents, rule)
+    ? eslintRulesToTypescriptEquivalents[rule]
+    : rule;
+
 /** The name that `cleanUpOxlintConfig` writes the rule under. */
-const getOxlintRuleName = (rule: string, options: Options): string => {
-  const name =
-    (options.typeAware && eslintRulesToTypescriptEquivalents[rule]) || rule;
+export const getOxlintRuleName = (rule: string, options?: Options): string => {
+  const name = options?.typeAware ? toTypeAwareRule(rule) : rule;
   const eslintRule = name.replace(/^@typescript-eslint\//, '');
   return typescriptRulesExtendEslintRules.includes(eslintRule)
     ? eslintRule
@@ -240,8 +295,10 @@ const getOxlintRuleName = (rule: string, options: Options): string => {
  */
 export const resolveRuleOrder = (
   configs: ESLint.Config[],
-  options: Options
+  options: Options,
+  ignorePatterns?: string[]
 ): ESLint.Config[] => {
+  configs = splitReincludedIgnores(configs, ignorePatterns);
   // The same object can be listed twice, so give each entry its own.
   configs = configs.map((config) => ({ ...config }));
   const ruleConfigs = configs.filter(
@@ -249,10 +306,11 @@ export const resolveRuleOrder = (
   );
 
   // Several ESLint rules can become one Oxlint rule.
-  const eslintRules: Record<string, Set<string>> = {};
+  const eslintRules = new Map<string, Set<string>>();
   for (const { rules } of ruleConfigs) {
     for (const rule of Object.keys(rules!)) {
-      (eslintRules[getOxlintRuleName(rule, options)] ??= new Set()).add(rule);
+      const name = getOxlintRuleName(rule, options);
+      eslintRules.set(name, (eslintRules.get(name) ?? new Set()).add(rule));
     }
   }
 
@@ -275,9 +333,83 @@ export const resolveRuleOrder = (
         getStrictness(b.value) > getStrictness(a.value) ? b : a
       );
 
-  return configs.map((config) => {
+  /**
+   * The override of `config` wins over those of earlier configs, also where ESLint has another value:
+   * an earlier config can set the other name of the rule, or options that a severity keeps.
+   * Returns the earlier configs to repeat after it.
+   */
+  const getConfigsToRepeat = (
+    config: ESLint.Config,
+    names: string[],
+    value: unknown,
+    isLowered: boolean
+  ): ESLint.Config[] => {
     const index = ruleConfigs.indexOf(config);
-    if (index === -1) return config;
+    const earlier = ruleConfigs
+      .slice(0, index)
+      .filter(
+        (other) =>
+          other.files &&
+          !coversFilesOf(other, config) &&
+          names.some((name) => Object.hasOwn(other.rules!, name))
+      );
+    const isForAllFiles = processConfigFiles(config.files).includes('**/*');
+    const repeated: ESLint.Config[] = [];
+    for (const [i, other] of earlier.entries()) {
+      const following = earlier.slice(i + 1);
+      // The last config with the same files has the final value.
+      if (
+        following.some(
+          (next) => coversFilesOf(next, other) && coversFilesOf(other, next)
+        )
+      ) {
+        continue;
+      }
+      const isNarrower = coversFilesOf(config, other);
+      const final = resolveStrictest(
+        names,
+        ruleConfigs.filter(
+          (applied, position) =>
+            (position <= index || !applied.files) &&
+            coversFilesOf(applied, other)
+        )
+      );
+      // When it is unknown whether the files overlap, only keep a later root config from lowering the earlier value.
+      const isReplaced = isNarrower
+        ? !isSameRuleConfig(final.value, value)
+        : (isLowered || isForAllFiles) &&
+          !Object.hasOwn(config.rules!, final.name) &&
+          getStrictness(final.value) > getStrictness(value);
+      // Repeating a config would undo those after it, so repeat them too, if their value is known.
+      const isSafe = following.every(
+        (next) => coversFilesOf(next, other) || coversFilesOf(config, next)
+      );
+      if ((isReplaced && isSafe) || (isNarrower && repeated.length > 0)) {
+        const { files, ignores, basePath } = other;
+        const repeat: ESLint.Config = {
+          files,
+          ignores,
+          basePath,
+          plugins: { ...config.plugins, ...other.plugins },
+          rules: { [final.name]: final.value as ESLint.RuleConfig },
+        };
+        // Broader files go first.
+        const position = repeated.findIndex((next) =>
+          coversFilesOf(repeat, next)
+        );
+        repeated.splice(
+          position === -1 ? repeated.length : position,
+          0,
+          repeat
+        );
+      }
+    }
+    return repeated;
+  };
+
+  return configs.flatMap((config) => {
+    const index = ruleConfigs.indexOf(config);
+    if (index === -1) return [config];
     const earlier = ruleConfigs.slice(0, index);
     const applied = ruleConfigs.filter((other) => coversFilesOf(other, config));
     const laterRoot = ruleConfigs
@@ -287,18 +419,19 @@ export const resolveRuleOrder = (
     // A later root config replaces the value, but keeps the options if it sets none.
     const ownRules = Object.keys(config.rules!).filter(
       (rule) =>
-        !laterRoot.some(({ rules }) => rule in rules!) ||
+        !laterRoot.some(({ rules }) => Object.hasOwn(rules!, rule)) ||
         (hasOptions(config.rules![rule]) &&
           !laterRoot.some(({ rules }) => hasOptions(rules![rule])) &&
           isActiveValue(resolveRule(rule, applied)))
     );
 
     const rules: ESLint.RulesRecord = {};
+    const repeated: ESLint.Config[] = [];
     for (const oxlintRule of new Set(
       ownRules.map((rule) => getOxlintRuleName(rule, options))
     )) {
       // `@typescript-eslint/` sorts first, so that rule wins when both are equally strict.
-      const names = [...eslintRules[oxlintRule]].sort();
+      const names = [...eslintRules.get(oxlintRule)!].sort();
       const own = names.filter((name) => ownRules.includes(name));
       let result = resolveStrictest(own, applied);
       const strictest = resolveStrictest([...own, ...names], applied);
@@ -322,7 +455,7 @@ export const resolveRuleOrder = (
         // Use the stricter value, unless an earlier config with other `files` may have changed that rule for some of these files.
         const setters = ruleConfigs.filter(
           (other) =>
-            strictest.name in other.rules! &&
+            Object.hasOwn(other.rules!, strictest.name) &&
             (applied.includes(other) ||
               ((config.files || config.basePath) && earlier.includes(other)))
         );
@@ -330,16 +463,33 @@ export const resolveRuleOrder = (
           setters.findLastIndex((other) => applied.includes(other)) + 1
         );
         if (
-          others.every(
-            ({ rules }) => isOff && isActiveValue(rules![strictest.name])
+          others.every(({ rules }) =>
+            isOff
+              ? isActiveValue(rules![strictest.name])
+              : getStrictness(rules![strictest.name]) >=
+                getStrictness(strictest.value)
           )
         ) {
           result = strictest;
         }
       }
       rules[result.name] = result.value as ESLint.RuleConfig;
+      if (config.files) {
+        const before = resolveStrictest(
+          own,
+          applied.filter((other) => !laterRoot.includes(other))
+        );
+        repeated.push(
+          ...getConfigsToRepeat(
+            config,
+            names,
+            result.value,
+            getStrictness(before.value) > getStrictness(result.value)
+          )
+        );
+      }
     }
-    return { ...config, rules };
+    return [{ ...config, rules }, ...repeated];
   });
 };
 
@@ -370,11 +520,9 @@ export const transformRuleEntry = (
   for (const [originalRule, config] of Object.entries(eslintConfig.rules)) {
     // When --type-aware is enabled, remap ESLint rules to their @typescript-eslint
     // equivalents that oxlint supports as type-aware rules.
-    const rule =
-      options?.typeAware &&
-      eslintRulesToTypescriptEquivalents[originalRule] !== undefined
-        ? eslintRulesToTypescriptEquivalents[originalRule]
-        : originalRule;
+    const rule = options?.typeAware
+      ? toTypeAwareRule(originalRule)
+      : originalRule;
 
     const normalizedConfig = normalizeSeverityValue(config)!;
     // Look the options up by the name the rule is written under.
@@ -606,7 +754,7 @@ export const cleanUpUselessOverridesRules = (config: OxlintConfig): void => {
 };
 
 /** Merge all properties from `source` into `target` (same-files overrides). */
-const mergeOverrideProperties = (
+export const mergeOverrideProperties = (
   target: OxlintConfigOverride,
   source: OxlintConfigOverride
 ): void => {
