@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 
 import { program } from 'commander';
-import { existsSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   getAutodetectedEslintConfigName,
@@ -20,7 +26,7 @@ import {
   formatMigrationOutput,
   displayMigrationResult,
 } from './output-formatter.js';
-import { getConfigContent } from './config-generator.js';
+import { getConfigContent, isJsonConfigFile } from './config-generator.js';
 
 const cwd = process.cwd();
 
@@ -74,6 +80,33 @@ const warnIfTsconfigHasBaseUrl = (reporter: DefaultReporter): void => {
     }
   } catch {
     // If tsconfig.json can't be parsed, silently ignore — it's not critical.
+  }
+};
+
+/**
+ * Writes the config file and keeps an already existing one as `.bak`.
+ * The content is written to a temporary file first, so that a failed write
+ * touches neither the existing config file nor an older backup.
+ */
+const writeConfigFile = (filePath: string, content: string): void => {
+  const temporaryPath = `${filePath}.${process.pid}.tmp`;
+  const backupPath = `${filePath}.bak`;
+  let hasBackup = false;
+
+  try {
+    writeFileSync(temporaryPath, content);
+    if (existsSync(filePath)) {
+      renameSync(filePath, backupPath);
+      hasBackup = true;
+    }
+    renameSync(temporaryPath, filePath);
+  } catch (error) {
+    rmSync(temporaryPath, { force: true });
+    // Only restore the backup that was created by this run.
+    if (hasBackup) {
+      renameSync(backupPath, filePath);
+    }
+    throw error;
   }
 };
 
@@ -159,10 +192,6 @@ program
       jsPlugins,
     };
 
-    if (options.merge && !oxlintFilePath.endsWith('.json')) {
-      program.error(`output file must be a .json file when using --merge`);
-    }
-
     // Warn if --type-aware is used and tsconfig.json has baseUrl set,
     // since tsgo does not support baseUrl.
     if (options.typeAware) {
@@ -180,6 +209,12 @@ program
 
       // stop the program
       return;
+    }
+
+    if (options.merge && !isJsonConfigFile(oxlintFilePath)) {
+      program.error(
+        `output file must be a .json or .jsonc file when using --merge`
+      );
     }
 
     if (filePath === undefined) {
@@ -209,22 +244,10 @@ program
         ? await main(eslintConfigs.default, config, options)
         : await main(eslintConfigs, config, options);
 
-    if (existsSync(oxlintFilePath)) {
-      renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
-    }
-
-    try {
-      writeFileSync(
-        oxlintFilePath,
-        getConfigContent(oxlintFilePath, oxlintConfig)
-      );
-    } catch (error) {
-      // If writing the new config fails, restore the backup if it exists.
-      if (existsSync(`${oxlintFilePath}.bak`)) {
-        renameSync(`${oxlintFilePath}.bak`, oxlintFilePath);
-      }
-      throw error;
-    }
+    writeConfigFile(
+      oxlintFilePath,
+      getConfigContent(oxlintFilePath, oxlintConfig)
+    );
 
     const enabledRulesCount = countEnabledRules(oxlintConfig);
 

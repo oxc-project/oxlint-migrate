@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getConfigContent } from './config-generator.js';
 import type { OxlintConfig } from '../src/types.js';
 
@@ -27,20 +30,98 @@ export default defineConfig({
     }
   );
 
-  it('generates formatted JSON for a JSON config file', () => {
-    const config = createConfig();
+  it.each(['.oxlintrc.json', '.oxlintrc.jsonc'])(
+    'generates formatted JSON for %s',
+    (path) => {
+      const config = createConfig();
 
-    expect(getConfigContent('.oxlintrc.json', config)).toBe(`{
+      expect(getConfigContent(path, config)).toBe(`{
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "rules": {
     "no-console": "warn"
   }
 }`);
-  });
+    }
+  );
 
   it('throws for an unsupported config file extension', () => {
     expect(() => getConfigContent('.oxlintrc.yaml', createConfig())).toThrow(
-      'Unsupported config file extension: .oxlintrc.yaml, only .js, .ts, and .json are supported'
+      'Unsupported config file extension: .oxlintrc.yaml, only .js, .ts, .json, and .jsonc are supported'
+    );
+  });
+
+  describe('module format', () => {
+    let tempDir: string;
+
+    beforeEach(() => {
+      tempDir = mkdtempSync(
+        path.join(process.cwd(), '.tmp-oxlint-migrate-generator-')
+      );
+    });
+
+    afterEach(() => {
+      rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    const writePackageJson = (directory: string, content: string) =>
+      writeFileSync(path.join(directory, 'package.json'), content, 'utf8');
+
+    it.each(['oxlint.config.js', 'oxlint.config.ts'])(
+      'generates a CommonJS module for %s in a CommonJS package',
+      (fileName) => {
+        writePackageJson(tempDir, '{"type":"commonjs"}');
+        const nestedDir = path.join(tempDir, 'nested');
+        mkdirSync(nestedDir);
+
+        expect(getConfigContent(path.join(nestedDir, fileName), createConfig()))
+          .toBe(`const { defineConfig } = require('oxlint');
+
+module.exports = defineConfig({
+  "rules": {
+    "no-console": "warn"
+  }
+});`);
+      }
+    );
+
+    it.each(['{}', '{"type":"module"}', '{ invalid'])(
+      'generates an ES module when the nearest package.json is %s',
+      (content) => {
+        writePackageJson(tempDir, '{"type":"commonjs"}');
+        const nestedDir = path.join(tempDir, 'nested');
+        mkdirSync(nestedDir);
+        writePackageJson(nestedDir, content);
+
+        expect(
+          getConfigContent(
+            path.join(nestedDir, 'oxlint.config.ts'),
+            createConfig()
+          )
+        ).toContain('export default defineConfig(');
+      }
+    );
+
+    it.each(['commonjs', 'module'])(
+      'keeps nested `__proto__` keys in a %s package',
+      async (type) => {
+        writePackageJson(tempDir, JSON.stringify({ type }));
+        const settings = JSON.parse(
+          '{"custom":{"__proto__":{"a":1},"text":"\\n\\"__proto__\\": 1"}}'
+        );
+        const filePath = path.join(tempDir, 'oxlint.config.js');
+        writeFileSync(
+          filePath,
+          getConfigContent(filePath, { settings } as OxlintConfig),
+          'utf8'
+        );
+
+        const { default: loaded } = await import(
+          /* @vite-ignore */ pathToFileURL(filePath).href
+        );
+
+        expect(Object.hasOwn(loaded.settings.custom, '__proto__')).toBe(true);
+        expect(JSON.stringify(loaded.settings)).toBe(JSON.stringify(settings));
+      }
     );
   });
 });
