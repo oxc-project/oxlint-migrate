@@ -25,11 +25,17 @@ const cliScript = path.join(projectRoot, 'bin', 'oxlint-migrate.ts');
 
 const runMigrateWithStderr = (
   args: string[],
-  options?: { cwd?: string }
+  options?: { cwd?: string; nodeArgs?: string[] }
 ): { stdout: string; stderr: string } => {
   const result = spawnSync(
     process.execPath,
-    ['--import', '@oxc-node/core/register', cliScript, ...args],
+    [
+      ...(options?.nodeArgs ?? []),
+      '--import',
+      '@oxc-node/core/register',
+      cliScript,
+      ...args,
+    ],
     {
       cwd: options?.cwd ?? projectRoot,
       stdio: 'pipe',
@@ -320,7 +326,10 @@ module.exports = ${value};
   const nested = `${shared}/node_modules/eslint-plugin-foo/index.js`;
   const inProject = 'node_modules/eslint-plugin-foo/index.js';
 
-  const migrate = (files: Record<string, string>) => {
+  const migrate = (
+    files: Record<string, string>,
+    { args = [], nodeArgs = [] }: { args?: string[]; nodeArgs?: string[] } = {}
+  ) => {
     const tempDir = mkdtempSync(path.join(projectRoot, '.tmp-eslint-patch-'));
     try {
       for (const [name, content] of Object.entries(files)) {
@@ -328,9 +337,12 @@ module.exports = ${value};
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, content, 'utf8');
       }
-      const { stdout, stderr } = runMigrateWithStderr([], { cwd: tempDir });
+      const { stdout, stderr } = runMigrateWithStderr(args, {
+        cwd: tempDir,
+        nodeArgs,
+      });
       const config = JSON.parse(
-        readFileSync(path.join(tempDir, '.oxlintrc.json'), 'utf8')
+        readFileSync(path.join(tempDir, args[1] ?? '.oxlintrc.json'), 'utf8')
       );
       return { config, output: stdout + stderr };
     } finally {
@@ -466,4 +478,124 @@ module.exports.push({ rules: { 'no-eval': found ? 'off' : 'error' } });
       'no-eval': 'error',
     });
   });
+
+  it('works when `require` of ES modules is disabled', () => {
+    const { config } = migrate(
+      {
+        'eslint.config.mjs': esmConfig(`compat.extends('foo')`),
+        [`${shared}/index.js`]: sharedConfig,
+        [nested]: plugin('warn'),
+      },
+      { nodeArgs: ['--no-experimental-require-module'] }
+    );
+
+    expect(config.rules).toEqual({ 'no-debugger': 'error' });
+  });
+
+  it('does not run the copy of a plugin which ESLint does not load', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+      [`${shared}/index.js`]: `${patch}
+module.exports = {
+  plugins: ['foo'],
+  extends: ['plugin:foo/recommended'],
+  rules: { 'foo/bar': 'error' },
+};
+`,
+      [nested]: plugin('error').replace(
+        `'error'`,
+        `global.loaded ? 'off' : 'error'`
+      ),
+      [inProject]: `global.loaded = true; ${plugin('warn')}`,
+    });
+
+    expect(config.rules).toEqual({
+      'foo/bar': 'error',
+      'no-debugger': 'error',
+    });
+  });
+
+  it('looks for the plugins of Oxlint next to the generated config', () => {
+    const { config } = migrate(
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [`${shared}/index.js`]: sharedConfig,
+        [nested]: plugin('warn'),
+        [inProject]: plugin('warn', 'other'),
+        'config/node_modules/eslint-plugin-foo/index.js': plugin('warn'),
+      },
+      { args: ['--output-file', 'config/out.json'] }
+    );
+
+    expect(config.jsPlugins).toEqual(['eslint-plugin-foo']);
+    expect(config.rules).toEqual({
+      'foo/bar': 'error',
+      'no-debugger': 'error',
+    });
+  });
+
+  it('looks for the plugins of Oxlint in the project, not in `resolvePluginsRelativeTo`', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': cjsConfig(`compat.extends('foo')`).replace(
+        'baseDirectory: __dirname',
+        `baseDirectory: __dirname, resolvePluginsRelativeTo: __dirname + '/vendor'`
+      ),
+      [`${shared}/index.js`]: sharedConfig,
+      [nested]: plugin('warn'),
+      [inProject]: plugin('warn'),
+      'vendor/node_modules/eslint-plugin-foo/index.js': plugin('warn', 'other'),
+    });
+
+    expect(config.jsPlugins).toEqual(['eslint-plugin-foo']);
+    expect(config.rules).toEqual({
+      'foo/bar': 'error',
+      'no-debugger': 'error',
+    });
+  });
+
+  it('checks the rules of the `import` export, which Oxlint loads', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+      [`${shared}/index.js`]: `${patch}
+module.exports = {
+  plugins: ['foo'],
+  rules: { 'foo/imported': 'error', 'foo/required': 'error' },
+};
+`,
+      [nested]: `module.exports = { rules: { imported: {}, required: {} } };`,
+      'node_modules/eslint-plugin-foo/package.json': JSON.stringify({
+        name: 'eslint-plugin-foo',
+        exports: { import: './index.mjs', require: './index.cjs' },
+      }),
+      'node_modules/eslint-plugin-foo/index.mjs': `export default { rules: { imported: {} } };`,
+      'node_modules/eslint-plugin-foo/index.cjs': `module.exports = { rules: { required: {} } };`,
+    });
+
+    expect(config.rules).toEqual({ 'foo/imported': 'error' });
+  });
+
+  it.each([
+    [
+      'eslint.config.cjs',
+      `require('eslint-config-foo');\n${cjsConfig(`compat.extends('foo')`)}`,
+    ],
+    [
+      'eslint.config.mjs',
+      `import 'eslint-config-foo';\n${esmConfig(`compat.extends('foo')`)}`,
+    ],
+  ])(
+    'works when the patch was loaded before FlatCompat (%s)',
+    (name, config) => {
+      const result = migrate({
+        [name]: config,
+        [`${shared}/index.js`]: `require('./init.js');
+module.exports = { extends: ['plugin:foo/recommended'] };
+`,
+        [`${shared}/init.js`]: patch,
+        [nested]: plugin('error'),
+      });
+
+      expect(result.config.rules).toEqual({ 'no-debugger': 'error' });
+    }
+  );
 });

@@ -5,7 +5,7 @@ import { preFixForJsPlugins } from '../src/js_plugin_fixes.js';
 let reset: () => void;
 
 beforeAll(async () => {
-  reset = await preFixForJsPlugins();
+  reset = await preFixForJsPlugins(import.meta.filename, import.meta.dirname);
 });
 
 afterAll(() => {

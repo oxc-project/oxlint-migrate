@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+
 import { rulesPrefixesForPlugins } from './constants.js';
 import type {
   ESLint,
@@ -107,35 +109,6 @@ export const isIgnoredPluginRule = (ruleId: string): boolean => {
 };
 
 /**
- * Plugins which were loaded from the folder of a shared config, because the project
- * has no copy or another copy of them. The value is the rules of the project's copy.
- */
-export const sharedConfigPlugins = new WeakMap<
-  ESLint.Plugin,
-  NonNullable<ESLint.Plugin['rules']>
->();
-
-/**
- * Oxlint loads `jsPlugins` from the project, so it can't load a rule which only
- * the plugin of a shared config has.
- */
-export const isOnlyInSharedConfig = (
-  rule: string,
-  plugins?: Record<string, ESLint.Plugin> | null
-): boolean => {
-  const pluginName = extractPluginId(rule);
-  if (pluginName === undefined || ignorePlugins.has(pluginName)) {
-    return false;
-  }
-  const plugin = plugins?.[pluginName];
-  const projectRules = plugin && sharedConfigPlugins.get(plugin);
-  return (
-    projectRules !== undefined &&
-    !Object.hasOwn(projectRules, rule.substring(pluginName.length + 1))
-  );
-};
-
-/**
  * Derives the npm package name for a plugin from its `meta.name` field.
  *
  * If `meta.name` already looks like a full npm package name (contains
@@ -147,6 +120,74 @@ const resolveFromMetaName = (metaName: string): string => {
     return metaName;
   }
   return resolveEslintPluginName(metaName);
+};
+
+// Prefer the plugin's own meta.name when available; fall back to heuristic.
+const resolvePackageName = (
+  pluginName: string,
+  plugins?: Record<string, ESLint.Plugin> | null
+): string => {
+  const metaName = plugins?.[pluginName]?.meta?.name;
+  return metaName
+    ? resolveFromMetaName(metaName)
+    : resolveEslintPluginName(pluginName);
+};
+
+/**
+ * Plugins which were loaded from the folder of a shared config. Oxlint may find no copy
+ * or another copy of them. The value is the folder from which Oxlint will load them.
+ */
+export const sharedConfigPlugins = new WeakMap<ESLint.Plugin, string>();
+
+const oxlintRulesCache = new Map<string, Set<string>>();
+
+/**
+ * Returns the rules which Oxlint finds when it loads the package from the folder.
+ *
+ * Oxlint uses the default export of `import`. Only a new process can import from
+ * another folder, and it keeps side effects of the plugin away from the migration.
+ */
+const getRulesForOxlint = (packageName: string, dir: string): Set<string> => {
+  const key = `${dir}\0${packageName}`;
+  let rules = oxlintRulesCache.get(key);
+  if (rules === undefined) {
+    const marker = 'oxlint-migrate-rules:';
+    const script = `
+      import { writeSync } from 'node:fs';
+      const plugin = (await import(${JSON.stringify(packageName)})).default;
+      writeSync(1, '\\n${marker}' + JSON.stringify(Object.keys(plugin.rules)) + '\\n');
+      process.exit();`;
+    const { stdout } = spawnSync(
+      process.execPath,
+      ['--input-type=module', '--eval', script],
+      { cwd: dir, encoding: 'utf8', timeout: 60_000 }
+    );
+    const line = stdout?.split('\n').find((line) => line.startsWith(marker));
+    rules = new Set(line ? JSON.parse(line.slice(marker.length)) : []);
+    oxlintRulesCache.set(key, rules);
+  }
+  return rules;
+};
+
+/**
+ * Oxlint can't load a rule which only the plugin of a shared config has.
+ */
+export const isOnlyInSharedConfig = (
+  rule: string,
+  plugins?: Record<string, ESLint.Plugin> | null
+): boolean => {
+  const pluginName = extractPluginId(rule);
+  if (pluginName === undefined || ignorePlugins.has(pluginName)) {
+    return false;
+  }
+  const plugin = plugins?.[pluginName];
+  const dir = plugin && sharedConfigPlugins.get(plugin);
+  return (
+    dir !== undefined &&
+    !getRulesForOxlint(resolvePackageName(pluginName, plugins), dir).has(
+      rule.substring(pluginName.length + 1)
+    )
+  );
 };
 
 /**
@@ -235,11 +276,7 @@ export const enableJsPluginRule = (
     targetConfig.jsPlugins = [];
   }
 
-  // Prefer the plugin's own meta.name when available; fall back to heuristic.
-  const metaName = plugins?.[pluginName]?.meta?.name;
-  const eslintPluginName = metaName
-    ? resolveFromMetaName(metaName)
-    : resolveEslintPluginName(pluginName);
+  const eslintPluginName = resolvePackageName(pluginName, plugins);
 
   if (!targetConfig.jsPlugins.includes(eslintPluginName)) {
     targetConfig.jsPlugins.push(eslintPluginName);

@@ -187,7 +187,10 @@ program
       program.error(`could not autodetect eslint config file`);
     }
 
-    const resetPreFix = await preFixForJsPlugins();
+    const resetPreFix = await preFixForJsPlugins(
+      filePath,
+      path.dirname(oxlintFilePath)
+    );
     const eslintConfigs = await loadESLintConfig(filePath);
 
     let config;

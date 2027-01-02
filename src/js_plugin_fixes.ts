@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { sharedConfigPlugins } from './jsPlugins.js';
 import type { ESLint } from './types.js';
@@ -97,11 +97,26 @@ type ConfigArrayFactory = {
 const isMissing = (plugin: LoadedPlugin): boolean =>
   plugin.error?.messageTemplate === 'plugin-missing';
 
-// `@eslint/eslintrc` is installed in the project, possibly more than once, and has
-// a CommonJS and an ES module build. Find the one which is loading the config now.
-const findConfigArrayFactory = ():
-  | { factory: ConfigArrayFactory; isESM: boolean }
-  | undefined => {
+const eslintrcESM =
+  /[\\/]@eslint[\\/]eslintrc[\\/]lib[\\/]config-array-factory\.js$/;
+
+// The ES module build of `@eslint/eslintrc` which the ESLint config most likely imports.
+const importConfigArrayFactory = async (
+  eslintConfigPath: string
+): Promise<ConfigArrayFactory | undefined> => {
+  try {
+    const cjs = createRequire(eslintConfigPath).resolve('@eslint/eslintrc');
+    const esm = join(dirname(cjs), '../lib/config-array-factory.js');
+    return (await import(pathToFileURL(esm).href)).ConfigArrayFactory.prototype;
+  } catch {
+    // not installed, or not reachable from the ESLint config
+    return undefined;
+  }
+};
+
+// A dependency can bring its own `@eslint/eslintrc`. Find its ES module build when it is
+// loading a shared config right now.
+const findConfigArrayFactoryInStack = (): ConfigArrayFactory | undefined => {
   // oxlint-disable-next-line typescript/unbound-method -- only saved to restore it
   const { prepareStackTrace, stackTraceLimit } = Error;
   let files: (string | null | undefined)[];
@@ -115,26 +130,19 @@ const findConfigArrayFactory = ():
     Error.stackTraceLimit = stackTraceLimit;
   }
 
-  const file = files.find(
-    (file) =>
-      file &&
-      /[\\/]@eslint[\\/]eslintrc[\\/](?:dist[\\/]eslintrc\.cjs|lib[\\/]config-array-factory\.js)$/.test(
-        file
-      )
-  );
+  const file = files.find((file) => file && eslintrcESM.test(file));
   if (!file) {
     return undefined;
   }
-
-  // It is already loaded, so this only reads it from the module cache.
-  const exports = createRequire(import.meta.url)(
-    file.startsWith('file:') ? fileURLToPath(file) : file
-  );
-  const isESM = !file.endsWith('.cjs');
-  return {
-    factory: (isESM ? exports : exports.Legacy).ConfigArrayFactory.prototype,
-    isESM,
-  };
+  try {
+    // It is already loaded, so this only reads it from the module cache.
+    return createRequire(import.meta.url)(
+      file.startsWith('file:') ? fileURLToPath(file) : file
+    ).ConfigArrayFactory.prototype;
+  } catch {
+    // `require` of ES modules can be disabled
+    return undefined;
+  }
 };
 
 /**
@@ -145,28 +153,31 @@ const findConfigArrayFactory = ():
  */
 const loadPluginsNextToConfig = (
   factory: ConfigArrayFactory,
-  isESM: boolean
+  isESM: boolean,
+  outputDir: string
 ): (() => void) => {
   const original = factory._loadPlugin;
 
   factory._loadPlugin = function (name, ctx) {
-    const inProject = original.call(this, name, ctx);
-    if (!ctx.filePath || (isESM && !isMissing(inProject))) {
-      return inProject;
+    const loadFromProject = () => original.call(this, name, ctx);
+    if (!ctx.filePath) {
+      return loadFromProject();
     }
 
+    // Only load the second copy when the first is missing, plugins can have side effects.
+    const inProject = isESM ? loadFromProject() : undefined;
+    if (inProject && !isMissing(inProject)) {
+      return inProject;
+    }
     const nextToConfig = original.call(this, name, {
       ...ctx,
       pluginBasePath: dirname(ctx.filePath),
     });
     if (isMissing(nextToConfig)) {
-      return inProject;
+      return inProject ?? loadFromProject();
     }
-    if (nextToConfig.original && nextToConfig.filePath !== inProject.filePath) {
-      sharedConfigPlugins.set(
-        nextToConfig.original,
-        inProject.original?.rules ?? {}
-      );
+    if (nextToConfig.original) {
+      sharedConfigPlugins.set(nextToConfig.original, outputDir);
     }
     return nextToConfig;
   };
@@ -179,7 +190,10 @@ const loadPluginsNextToConfig = (
 /**
  * @link https://github.com/oxc-project/oxlint-migrate/issues/160
  */
-const fixForNextEslintConfig = async (): Promise<() => void> => {
+const fixForNextEslintConfig = async (
+  eslintConfigPath: string,
+  outputDir: string
+): Promise<() => void> => {
   // this fix can only be done in `Node.js` environment.
   // `module` does only exist there.
   if ('Deno' in globalThis || 'Bun' in globalThis) {
@@ -195,21 +209,45 @@ const fixForNextEslintConfig = async (): Promise<() => void> => {
   const Module = await import('module');
   const mod = (Module.default || Module) as ModuleType;
   const originalLoad = mod._load;
+
+  // The factories which are known so far, and if they are from the ES module build.
+  const factories = new Map<ConfigArrayFactory, boolean>();
   const restoreFactories = new Map<ConfigArrayFactory, () => void>();
+  let isPatchRequested = false;
+
+  const addFactory = (
+    factory: ConfigArrayFactory | undefined,
+    isESM: boolean
+  ) => {
+    if (factory) {
+      factories.set(factory, isESM);
+    }
+    if (!isPatchRequested) {
+      return;
+    }
+    for (const [known, isKnownESM] of factories) {
+      if (!restoreFactories.has(known)) {
+        restoreFactories.set(
+          known,
+          loadPluginsNextToConfig(known, isKnownESM, outputDir)
+        );
+      }
+    }
+  };
+  addFactory(await importConfigArrayFactory(eslintConfigPath), true);
 
   mod._load = function (request: string, ...args: unknown[]) {
     if (request && request.includes('@rushstack/eslint-patch')) {
-      const found = findConfigArrayFactory();
-      if (found && !restoreFactories.has(found.factory)) {
-        restoreFactories.set(
-          found.factory,
-          loadPluginsNextToConfig(found.factory, found.isESM)
-        );
-      }
+      isPatchRequested = true;
+      addFactory(findConfigArrayFactoryInStack(), true);
       // Return a harmless mock to avoid side effects
       return {};
     }
-    return originalLoad.apply(mod, [request, ...args]);
+    const exports = originalLoad.apply(mod, [request, ...args]);
+    if (request === '@eslint/eslintrc') {
+      addFactory(exports?.Legacy?.ConfigArrayFactory?.prototype, false);
+    }
+    return exports;
   };
 
   return () => {
@@ -224,6 +262,13 @@ export default function fixForJsPlugins(
   return fixForAntfuEslintConfig(configs);
 }
 
-export const preFixForJsPlugins = (): Promise<() => void> => {
-  return fixForNextEslintConfig();
+/**
+ * @param eslintConfigPath path of the ESLint config which will be loaded
+ * @param outputDir folder of the generated config, Oxlint loads `jsPlugins` from there
+ */
+export const preFixForJsPlugins = (
+  eslintConfigPath: string,
+  outputDir: string
+): Promise<() => void> => {
+  return fixForNextEslintConfig(eslintConfigPath, outputDir);
 };
