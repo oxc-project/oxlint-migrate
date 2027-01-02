@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { pluginsToCheck } from './jsPlugins.js';
+import { checkJsPluginsFrom } from './jsPlugins.js';
 import type { ESLint } from './types.js';
 
 type PossibleConfigs =
@@ -81,7 +81,6 @@ const fixForAntfuEslintConfig = (config: PossibleConfigs): PossibleConfigs => {
 };
 
 type LoadedPlugin = {
-  id: string;
   error?: { messageTemplate?: string } | null;
 };
 
@@ -96,6 +95,9 @@ type ConfigArrayFactory = {
 const isMissing = (plugin: LoadedPlugin): boolean =>
   plugin.error?.messageTemplate === 'plugin-missing';
 
+// the name of the package, or the path of its folder or its CommonJS build
+const eslintrcCJS =
+  /(?:^|[\\/])@eslint[\\/]eslintrc(?:[\\/]dist[\\/]eslintrc\.cjs)?$/;
 const eslintrcESM =
   /[\\/]@eslint[\\/]eslintrc[\\/]lib[\\/]config-array-factory\.js$/;
 
@@ -153,16 +155,11 @@ const findConfigArrayFactoryInStack = (): ConfigArrayFactory | undefined => {
  */
 const loadPluginsNextToConfig = (
   factory: ConfigArrayFactory,
-  isESM: boolean,
-  outputDir: string
+  isESM: boolean
 ): (() => void) => {
   const original = factory._loadPlugin;
 
-  const loadPlugin: typeof original = function (
-    this: ConfigArrayFactory,
-    name,
-    ctx
-  ) {
+  factory._loadPlugin = function (name, ctx) {
     const loadFromProject = () => original.call(this, name, ctx);
     if (!ctx.filePath) {
       return loadFromProject();
@@ -180,12 +177,6 @@ const loadPluginsNextToConfig = (
     return isMissing(nextToConfig)
       ? (inProject ?? loadFromProject())
       : nextToConfig;
-  };
-
-  factory._loadPlugin = function (name, ctx) {
-    const plugin = loadPlugin.call(this, name, ctx);
-    pluginsToCheck.set(plugin.id, outputDir);
-    return plugin;
   };
 
   return () => {
@@ -234,10 +225,7 @@ const fixForNextEslintConfig = async (
     }
     for (const [known, isKnownESM] of factories) {
       if (!restoreFactories.has(known)) {
-        restoreFactories.set(
-          known,
-          loadPluginsNextToConfig(known, isKnownESM, outputDir)
-        );
+        restoreFactories.set(known, loadPluginsNextToConfig(known, isKnownESM));
       }
     }
   };
@@ -254,6 +242,7 @@ const fixForNextEslintConfig = async (
   mod._load = function (request: string, ...args: unknown[]) {
     if (request && request.includes('@rushstack/eslint-patch')) {
       isPatchRequested = true;
+      checkJsPluginsFrom(outputDir);
       addFactoryInStack();
       // Return a harmless mock to avoid side effects
       return {};
@@ -263,7 +252,7 @@ const fixForNextEslintConfig = async (
       addFactoryInStack();
     }
     const exports = originalLoad.apply(mod, [request, ...args]);
-    if (request === '@eslint/eslintrc') {
+    if (eslintrcCJS.test(request)) {
       addFactory(exports?.Legacy?.ConfigArrayFactory?.prototype, false);
     }
     return exports;
@@ -271,6 +260,7 @@ const fixForNextEslintConfig = async (
 
   return () => {
     mod._load = originalLoad;
+    checkJsPluginsFrom(undefined);
     restoreFactories.forEach((restore) => restore());
   };
 };

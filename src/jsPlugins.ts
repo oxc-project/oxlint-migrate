@@ -136,14 +136,16 @@ const resolvePackageName = (
     : resolveEslintPluginName(pluginName);
 };
 
+let oxlintDir: string | undefined;
+
 /**
- * Names of the plugins which `FlatCompat` loaded while `@rushstack/eslint-patch` was
- * requested. Oxlint may find no copy or another copy of them, so their rules are checked.
- * The value is the folder from which Oxlint will load them.
- *
- * These are names, because wrappers like `fixupConfigRules` replace the plugin objects.
+ * Checks for all rules of JS plugins if Oxlint can load them from this folder, which is
+ * the one of the generated config. This is needed when `@rushstack/eslint-patch` is used:
+ * ESLint then finds plugins where Oxlint finds no copy or another copy of them.
  */
-export const pluginsToCheck = new Map<string, string>();
+export const checkJsPluginsFrom = (dir: string | undefined): void => {
+  oxlintDir = dir;
+};
 
 const outputMarker = 'oxlint-migrate:';
 
@@ -151,7 +153,8 @@ const outputMarker = 'oxlint-migrate:';
 const runScript = (
   script: string,
   cwd: string,
-  nodeArgs: string[] = []
+  nodeArgs: string[] = [],
+  env = process.env
 ): string | undefined => {
   const { stdout } = spawnSync(
     process.execPath,
@@ -164,7 +167,7 @@ const runScript = (
       ${script}
       process.exit();`,
     ],
-    { cwd, encoding: 'utf8', timeout: 60_000 }
+    { cwd, env, encoding: 'utf8', timeout: 60_000 }
   );
   return stdout
     ?.split('\n')
@@ -209,11 +212,23 @@ const getRulesForOxlint = (packageName: string, dir: string): Set<string> => {
     return cached;
   }
 
-  const resolve = `print(import.meta.resolve(${JSON.stringify(packageName)}));`;
+  // Prints nothing only when Node.js itself fails.
+  const resolve = `
+    let url = '';
+    try { url = import.meta.resolve(${JSON.stringify(packageName)}); } catch {}
+    print(url);`;
+  // Oxlint does not use custom conditions, and not the `node-addons` condition.
+  const env = {
+    ...process.env,
+    NODE_OPTIONS: process.env.NODE_OPTIONS?.replace(
+      /(^|\s)(?:--conditions|-C)(?:=|\s+)\S+/g,
+      ''
+    ),
+  };
   const url =
-    // Oxlint does not use the `node-addons` condition. The flag turns it off,
-    // but it also breaks a `NODE_OPTIONS` which preloads a native addon.
-    runScript(resolve, dir, ['--no-addons']) ?? runScript(resolve, dir);
+    // The flag breaks a `NODE_OPTIONS` which preloads a native addon.
+    runScript(resolve, dir, ['--no-addons'], env) ??
+    runScript(resolve, dir, [], env);
   const output =
     url &&
     runScript(
@@ -251,15 +266,16 @@ export const isMissingInOxlint = (
   plugins?: Record<string, ESLint.Plugin> | null
 ): boolean => {
   const pluginName = extractPluginId(rule);
-  if (pluginName === undefined || ignorePlugins.has(pluginName)) {
+  if (
+    oxlintDir === undefined ||
+    pluginName === undefined ||
+    ignorePlugins.has(pluginName)
+  ) {
     return false;
   }
-  const dir = pluginsToCheck.get(pluginName);
-  return (
-    dir !== undefined &&
-    !getRulesForOxlint(resolvePackageName(pluginName, plugins), dir).has(
-      resolveJsPluginRuleName(rule, plugins)
-    )
+  const packageName = resolvePackageName(pluginName, plugins);
+  return !getRulesForOxlint(packageName, oxlintDir).has(
+    resolveJsPluginRuleName(rule, plugins)
   );
 };
 

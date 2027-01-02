@@ -26,7 +26,11 @@ const cliScript = path.join(projectRoot, 'bin', 'oxlint-migrate.ts');
 
 const runMigrateWithStderr = (
   args: string[],
-  options?: { cwd?: string; nodeArgs?: string[] }
+  options?: {
+    cwd?: string;
+    nodeArgs?: string[];
+    env?: Record<string, string>;
+  }
 ): { stdout: string; stderr: string } => {
   const result = spawnSync(
     process.execPath,
@@ -39,6 +43,7 @@ const runMigrateWithStderr = (
     ],
     {
       cwd: options?.cwd ?? projectRoot,
+      env: { ...process.env, ...options?.env },
       stdio: 'pipe',
     }
   );
@@ -329,7 +334,15 @@ module.exports = ${value};
 
   const migrate = (
     files: Record<string, string>,
-    { args = [], nodeArgs = [] }: { args?: string[]; nodeArgs?: string[] } = {}
+    {
+      args = [],
+      nodeArgs = [],
+      env,
+    }: {
+      args?: string[];
+      nodeArgs?: string[];
+      env?: Record<string, string>;
+    } = {}
   ) => {
     const tempDir = mkdtempSync(path.join(projectRoot, '.tmp-eslint-patch-'));
     try {
@@ -349,6 +362,7 @@ module.exports = ${value};
       const { stdout, stderr } = runMigrateWithStderr(args, {
         cwd: tempDir,
         nodeArgs,
+        env,
       });
       const config = JSON.parse(
         readFileSync(path.join(tempDir, args[1] ?? '.oxlintrc.json'), 'utf8')
@@ -655,6 +669,32 @@ module.exports = {
         'node_modules/eslint-plugin-foo/import.js': plugin('warn', 'other'),
       },
     ],
+    [
+      'and only have an export for `node-addons`',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [nested]: plugin('warn'),
+        'node_modules/eslint-plugin-foo/package.json': JSON.stringify({
+          name: 'eslint-plugin-foo',
+          exports: { 'node-addons': './index.js' },
+        }),
+        [inProject]: plugin('warn'),
+      },
+    ],
+    [
+      'and were renamed',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo').map((config) => ({
+  ...config,
+  plugins: config.plugins && { renamed: config.plugins.foo },
+  rules: { 'renamed/bar': 'error', 'no-debugger': 'error' },
+}))`),
+        [nested]: `module.exports = {
+  meta: { name: 'eslint-plugin-foo' },
+  rules: { bar: { create() {} } },
+};`,
+      },
+    ],
   ] as [string, Record<string, string>][])(
     'checks the rules of plugins which were loaded %s',
     (_, files) => {
@@ -708,6 +748,38 @@ module.exports = { extends: ['plugin:foo/recommended'] };
       expect(result.config.rules).toEqual({ 'no-debugger': 'error' });
     }
   );
+
+  it('works when FlatCompat is loaded by its path', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': cjsConfig(`compat.extends('foo')`).replace(
+        `require('@eslint/eslintrc')`,
+        `require(require.resolve('@eslint/eslintrc'))`
+      ),
+      [`${shared}/index.js`]: sharedConfig,
+      [nested]: plugin('warn'),
+    });
+
+    expect(config.rules).toEqual({ 'no-debugger': 'error' });
+  });
+
+  it('ignores custom conditions when it checks the rules, like Oxlint', () => {
+    const { config } = migrate(
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [`${shared}/index.js`]: sharedConfig,
+        [nested]: plugin('warn'),
+        'node_modules/eslint-plugin-foo/package.json': JSON.stringify({
+          name: 'eslint-plugin-foo',
+          exports: { development: './dev.js', import: './index.js' },
+        }),
+        'node_modules/eslint-plugin-foo/dev.js': plugin('warn', 'other'),
+        [inProject]: plugin('warn'),
+      },
+      { env: { NODE_OPTIONS: '--conditions=development' } }
+    );
+
+    expect(config.jsPlugins).toEqual(['eslint-plugin-foo']);
+  });
 
   it('works when a package with its own `@eslint/eslintrc` loads the patch first', () => {
     const wrapper = 'node_modules/wrapper';
