@@ -336,29 +336,33 @@ describe('output file', () => {
 
       expect(status).toBe(1);
       expect(stderr).toContain(
-        'output file must be a .json or .jsonc file when using --merge'
+        'output file must be a JSON config file when using --merge'
       );
       expect(read(fileName)).toBe('current');
       expect(read(`${fileName}.bak`)).toBe('older');
     }
   );
 
-  it.each(['out.json', 'out.jsonc', 'lint-config'])(
-    'merges into %s',
-    (fileName) => {
-      const existing = JSON.stringify({ rules: { 'no-debugger': 'error' } });
-      write(fileName, existing);
+  it.each([
+    'out.json',
+    'out.jsonc',
+    'lint-config',
+    'rules.config',
+    '.js',
+    '.ts',
+  ])('merges into %s', (fileName) => {
+    const existing = JSON.stringify({ rules: { 'no-debugger': 'error' } });
+    write(fileName, existing);
 
-      const { status } = migrate('--output-file', fileName, '--merge');
+    const { status } = migrate('--output-file', fileName, '--merge');
 
-      expect(status).toBe(0);
-      expect(JSON.parse(read(fileName)).rules).toStrictEqual({
-        'no-console': 'error',
-        'no-debugger': 'error',
-      });
-      expect(read(`${fileName}.bak`)).toBe(existing);
-    }
-  );
+    expect(status).toBe(0);
+    expect(JSON.parse(read(fileName)).rules).toStrictEqual({
+      'no-console': 'error',
+      'no-debugger': 'error',
+    });
+    expect(read(`${fileName}.bak`)).toBe(existing);
+  });
 
   it('only replaces comments with --replace-eslint-comments, --merge and a .ts output file', () => {
     write(
@@ -401,6 +405,19 @@ describe('output file', () => {
     expect(JSON.parse(read('target.json')).rules).toStrictEqual({
       'no-console': 'error',
     });
+  });
+
+  it('updates an output file with a long name', () => {
+    const fileName = `${'a'.repeat(245)}.json`;
+    write(fileName, 'older');
+
+    expect(migrate('--output-file', fileName).status).toBe(0);
+
+    expect(JSON.parse(read(fileName)).rules).toStrictEqual({
+      'no-console': 'error',
+    });
+    expect(read(`${fileName}.bak`)).toBe('older');
+    expect(readdirSync(tempDir)).toHaveLength(3);
   });
 
   it('does not move an older backup when no output file exists', () => {

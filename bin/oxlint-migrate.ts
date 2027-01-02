@@ -3,6 +3,7 @@
 import { program } from 'commander';
 import {
   existsSync,
+  mkdtempSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -96,22 +97,25 @@ const writeConfigFile = (filePath: string, content: string): void => {
     return;
   }
 
-  const temporaryPath = `${filePath}.${process.pid}.tmp`;
   const backupPath = `${filePath}.bak`;
-  let hasBackup = false;
+  // A new directory can not collide with existing files, and its name does not
+  // depend on the length of the output file name.
+  const temporaryDirectory = mkdtempSync(
+    path.join(path.dirname(filePath), '.oxlint-migrate-')
+  );
 
   try {
+    const temporaryPath = path.join(temporaryDirectory, 'config');
     writeFileSync(temporaryPath, content);
     renameSync(filePath, backupPath);
-    hasBackup = true;
-    renameSync(temporaryPath, filePath);
-  } catch (error) {
-    rmSync(temporaryPath, { force: true });
-    // Only restore the backup that was created by this run.
-    if (hasBackup) {
+    try {
+      renameSync(temporaryPath, filePath);
+    } catch (error) {
       renameSync(backupPath, filePath);
+      throw error;
     }
-    throw error;
+  } finally {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
   }
 };
 
@@ -218,7 +222,7 @@ program
 
     if (options.merge && !isJsonConfigFile(oxlintFilePath)) {
       program.error(
-        `output file must be a .json or .jsonc file when using --merge`
+        `output file must be a JSON config file when using --merge`
       );
     }
 

@@ -36,23 +36,28 @@ export default defineConfig({
     }
   );
 
-  it.each(['.oxlintrc.json', '.oxlintrc.jsonc', 'lint-config', '.oxlintrc'])(
-    'generates formatted JSON for %s',
-    (path) => {
-      const config = createConfig();
+  it.each([
+    '.oxlintrc.json',
+    '.oxlintrc.jsonc',
+    'lint-config',
+    '.oxlintrc',
+    'rules.config',
+    '.js',
+    '.ts',
+  ])('generates formatted JSON for %s', (path) => {
+    const config = createConfig();
 
-      expect(getConfigContent(path, config)).toBe(`{
+    expect(getConfigContent(path, config)).toBe(`{
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "rules": {
     "no-console": "warn"
   }
 }`);
-    }
-  );
+  });
 
   it('throws for an unsupported config file extension', () => {
     expect(() => getConfigContent('.oxlintrc.yaml', createConfig())).toThrow(
-      'Unsupported config file extension: .oxlintrc.yaml, only .js, .ts, .json, and .jsonc are supported'
+      'Unsupported config file extension: .oxlintrc.yaml, use .js, .ts, .json, or .jsonc instead'
     );
   });
 
@@ -108,6 +113,31 @@ module.exports = defineConfig({
 
       expect(getConfigContent(link, createConfig())).toContain(
         'module.exports = defineConfig('
+      );
+    });
+
+    it.each([
+      ['commonjs', 'target.mjs', 'export default defineConfig('],
+      ['commonjs', 'target.mts', 'export default defineConfig('],
+      ['module', 'target.cjs', 'module.exports = defineConfig('],
+      ['module', 'target.cts', 'module.exports = defineConfig('],
+    ])(
+      'uses the format of the symlink target in a %s package for %s',
+      (type, target, expected) => {
+        writePackageJson(tempDir, JSON.stringify({ type }));
+        const link = path.join(tempDir, 'oxlint.config.js');
+        symlinkSync(target, link);
+
+        expect(getConfigContent(link, createConfig())).toContain(expected);
+      }
+    );
+
+    it('throws when a module config links to a file that is no module', () => {
+      const link = path.join(tempDir, 'oxlint.config.js');
+      symlinkSync('target.json', link);
+
+      expect(() => getConfigContent(link, createConfig())).toThrow(
+        'Unsupported config file extension'
       );
     });
 

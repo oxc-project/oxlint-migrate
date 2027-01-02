@@ -9,10 +9,10 @@ const getJsonConfigContent = (config: OxlintConfig): string => {
 const MAX_SYMLINKS = 40;
 
 /**
- * Returns the real directory in which the config file ends up. Writing to a
+ * Returns the real path at which the config file ends up. Writing to a
  * dangling symlink creates its target, so those links are followed.
  */
-const getRealDirectory = (filePath: string): string => {
+const getRealPath = (filePath: string): string => {
   let target = path.resolve(filePath);
   try {
     for (let i = 0; i < MAX_SYMLINKS && !existsSync(target); i++) {
@@ -26,21 +26,25 @@ const getRealDirectory = (filePath: string): string => {
     // Not a symlink, or the directory does not exist.
   }
 
-  const directory = path.dirname(target);
   try {
-    return realpathSync(directory);
+    return path.join(realpathSync(path.dirname(target)), path.basename(target));
   } catch {
-    return directory;
+    return target;
   }
 };
+
+const createUnsupportedExtensionError = (filePath: string): Error =>
+  new Error(
+    `Unsupported config file extension: ${filePath}, use .js, .ts, .json, or .jsonc instead`
+  );
 
 /**
  * Node.js treats `.js` and `.ts` files as CommonJS when the nearest `package.json`
  * has `"type": "commonjs"`. Without a `type` field it detects the module syntax,
  * so ES modules can be used there.
  */
-const isInCommonJsPackage = (filePath: string): boolean => {
-  let directory = getRealDirectory(filePath);
+const isInCommonJsPackage = (realPath: string): boolean => {
+  let directory = path.dirname(realPath);
 
   while (true) {
     let content: string | undefined;
@@ -67,6 +71,27 @@ const isInCommonJsPackage = (filePath: string): boolean => {
   }
 };
 
+/**
+ * Node.js resolves symlinks before it decides on the module format.
+ */
+const isCommonJsFile = (filePath: string): boolean => {
+  const realPath = getRealPath(filePath);
+
+  switch (path.extname(realPath)) {
+    case '.js':
+    case '.ts':
+      return isInCommonJsPackage(realPath);
+    case '.cjs':
+    case '.cts':
+      return true;
+    case '.mjs':
+    case '.mts':
+      return false;
+    default:
+      throw createUnsupportedExtensionError(realPath);
+  }
+};
+
 const getJsConfigContent = (filePath: string, config: OxlintConfig): string => {
   delete config.$schema;
 
@@ -78,7 +103,7 @@ const getJsConfigContent = (filePath: string, config: OxlintConfig): string => {
     '$1["__proto__"]:'
   );
 
-  if (isInCommonJsPackage(filePath)) {
+  if (isCommonJsFile(filePath)) {
     return `const { defineConfig } = require('oxlint');
 
 module.exports = defineConfig(${configLiteral});`;
@@ -89,23 +114,41 @@ module.exports = defineConfig(${configLiteral});`;
 export default defineConfig(${configLiteral});`;
 };
 
+const MODULE_EXTENSIONS = ['.js', '.ts'];
+
+// Oxlint loads the first four as modules, which are not generated for these
+// extensions. The others promise a format that is not generated.
+const UNSUPPORTED_EXTENSIONS = [
+  '.mjs',
+  '.cjs',
+  '.mts',
+  '.cts',
+  '.yaml',
+  '.yml',
+  '.toml',
+];
+
 /**
- * Oxlint reads config files without an extension as JSON.
+ * Oxlint reads every config file that is not a JS or TS module as JSON,
+ * whatever its name is.
  */
-export const isJsonConfigFile = (filePath: string): boolean =>
-  ['.json', '.jsonc', ''].includes(path.extname(filePath));
+export const isJsonConfigFile = (filePath: string): boolean => {
+  const extension = path.extname(filePath);
+  return (
+    !MODULE_EXTENSIONS.includes(extension) &&
+    !UNSUPPORTED_EXTENSIONS.includes(extension)
+  );
+};
 
 export const getConfigContent = (
   filePath: string,
   config: OxlintConfig
 ): string => {
-  if (filePath.endsWith('.js') || filePath.endsWith('.ts')) {
+  if (MODULE_EXTENSIONS.includes(path.extname(filePath))) {
     return getJsConfigContent(filePath, config);
   }
   if (isJsonConfigFile(filePath)) {
     return getJsonConfigContent(config);
   }
-  throw new Error(
-    `Unsupported config file extension: ${filePath}, only .js, .ts, .json, and .jsonc are supported`
-  );
+  throw createUnsupportedExtensionError(filePath);
 };
