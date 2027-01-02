@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { pluginsToCheck } from './jsPlugins.js';
@@ -220,6 +220,7 @@ const fixForNextEslintConfig = async (
   const factories = new Map<ConfigArrayFactory, boolean>();
   const restoreFactories = new Map<ConfigArrayFactory, () => void>();
   let isPatchRequested = false;
+  let isSearching = false;
 
   const addFactory = (
     factory: ConfigArrayFactory | undefined,
@@ -240,14 +241,26 @@ const fixForNextEslintConfig = async (
       }
     }
   };
+  const addFactoryInStack = () => {
+    // The search calls `require` too
+    if (!isSearching) {
+      isSearching = true;
+      addFactory(findConfigArrayFactoryInStack(), true);
+      isSearching = false;
+    }
+  };
   addFactory(await importConfigArrayFactory(eslintConfigPath), true);
 
   mod._load = function (request: string, ...args: unknown[]) {
     if (request && request.includes('@rushstack/eslint-patch')) {
       isPatchRequested = true;
-      addFactory(findConfigArrayFactoryInStack(), true);
+      addFactoryInStack();
       // Return a harmless mock to avoid side effects
       return {};
+    }
+    if (isPatchRequested && isAbsolute(request)) {
+      // `@eslint/eslintrc` loads shared configs by their path, so it can be in the stack.
+      addFactoryInStack();
     }
     const exports = originalLoad.apply(mod, [request, ...args]);
     if (request === '@eslint/eslintrc') {

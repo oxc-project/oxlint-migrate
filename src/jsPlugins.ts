@@ -1,4 +1,7 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 import { rulesPrefixesForPlugins } from './constants.js';
 import type {
@@ -142,6 +145,54 @@ const resolvePackageName = (
  */
 export const pluginsToCheck = new Map<string, string>();
 
+const outputMarker = 'oxlint-migrate:';
+
+// Runs an ES module script which calls `print` once, and returns what it printed.
+const runScript = (
+  script: string,
+  cwd: string,
+  nodeArgs: string[] = []
+): string | undefined => {
+  const { stdout } = spawnSync(
+    process.execPath,
+    [
+      ...nodeArgs,
+      '--input-type=module',
+      '--eval',
+      `import { writeSync } from 'node:fs';
+      const print = (text) => writeSync(1, '\\n${outputMarker}' + text + '\\n');
+      ${script}
+      process.exit();`,
+    ],
+    { cwd, encoding: 'utf8', timeout: 60_000 }
+  );
+  return stdout
+    ?.split('\n')
+    .find((line) => line.startsWith(outputMarker))
+    ?.slice(outputMarker.length);
+};
+
+// The `name` in the `package.json`, which is different for npm aliases.
+const readPackageName = (
+  packageName: string,
+  dir: string
+): string | undefined => {
+  const packageDir = createRequire(join(dir, 'noop.js'))
+    .resolve.paths(packageName)
+    ?.map((path) => join(path, packageName))
+    .find((path) => existsSync(path));
+  if (packageDir === undefined) {
+    // Yarn PnP has no `node_modules`
+    return packageName;
+  }
+  try {
+    return JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'))
+      .name;
+  } catch {
+    return undefined;
+  }
+};
+
 const oxlintRulesCache = new Map<string, Set<string>>();
 
 /**
@@ -153,36 +204,42 @@ const oxlintRulesCache = new Map<string, Set<string>>();
  */
 const getRulesForOxlint = (packageName: string, dir: string): Set<string> => {
   const key = `${dir}\0${packageName}`;
-  let rules = oxlintRulesCache.get(key);
-  if (rules === undefined) {
-    const marker = 'oxlint-migrate-rules:';
-    // Resolve from `dir`, but run the plugin in the project, like Oxlint.
-    const script = `
-      import { writeSync } from 'node:fs';
-      const url = import.meta.resolve(${JSON.stringify(packageName)});
-      process.chdir(${JSON.stringify(process.cwd())});
-      const { meta, rules } = (await import(url)).default;
-      const result = { name: meta?.name, rules: Object.keys(rules) };
-      writeSync(1, '\\n${marker}' + JSON.stringify(result) + '\\n');
-      process.exit();`;
-    const { stdout } = spawnSync(
-      process.execPath,
-      ['--input-type=module', '--eval', script],
-      { cwd: dir, encoding: 'utf8', timeout: 60_000 }
-    );
-    const line = stdout?.split('\n').find((line) => line.startsWith(marker));
-    const found: { name?: string; rules: string[] } = line
-      ? JSON.parse(line.slice(marker.length))
-      : { rules: [] };
-    const prefix = deriveRulePrefix(
-      (found.name ?? packageName).replace(
-        /(^|\/)oxlint-plugin(?=-|$)/,
-        '$1eslint-plugin'
-      )
-    );
-    rules = new Set(found.rules.map((rule) => `${prefix}/${rule}`));
-    oxlintRulesCache.set(key, rules);
+  const cached = oxlintRulesCache.get(key);
+  if (cached !== undefined) {
+    return cached;
   }
+
+  const resolve = `print(import.meta.resolve(${JSON.stringify(packageName)}));`;
+  const url =
+    // Oxlint does not use the `node-addons` condition. The flag turns it off,
+    // but it also breaks a `NODE_OPTIONS` which preloads a native addon.
+    runScript(resolve, dir, ['--no-addons']) ?? runScript(resolve, dir);
+  const output =
+    url &&
+    runScript(
+      // Oxlint can't run rules which are only a function
+      `const { meta, rules } = (await import(${JSON.stringify(url)})).default;
+      print(JSON.stringify({
+        name: meta?.name,
+        rules: Object.keys(rules).filter(
+          (name) => typeof (rules[name]?.create ?? rules[name]?.createOnce) === 'function'
+        ),
+      }));`,
+      process.cwd()
+    );
+  const plugin: { name?: string; rules: string[] } = output
+    ? JSON.parse(output)
+    : { rules: [] };
+  const name = plugin.name ?? readPackageName(packageName, dir);
+  const prefix =
+    name &&
+    deriveRulePrefix(
+      name.replace(/(^|\/)oxlint-plugin(?=-|$)/, '$1eslint-plugin')
+    );
+  const rules = new Set(
+    prefix ? plugin.rules.map((rule) => `${prefix}/${rule}`) : []
+  );
+  oxlintRulesCache.set(key, rules);
   return rules;
 };
 

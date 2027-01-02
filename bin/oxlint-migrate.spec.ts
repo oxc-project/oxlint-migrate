@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const runMigrate = (args: string[]) => {
@@ -332,7 +333,15 @@ module.exports = ${value};
   ) => {
     const tempDir = mkdtempSync(path.join(projectRoot, '.tmp-eslint-patch-'));
     try {
-      for (const [name, content] of Object.entries(files)) {
+      const packages = Object.fromEntries(
+        Object.keys(files)
+          .filter((name) => name.endsWith('/eslint-plugin-foo/index.js'))
+          .map((name) => [
+            name.replace('index.js', 'package.json'),
+            '{ "name": "eslint-plugin-foo" }',
+          ])
+      );
+      for (const [name, content] of Object.entries({ ...packages, ...files })) {
         const file = path.join(tempDir, name);
         mkdirSync(path.dirname(file), { recursive: true });
         writeFileSync(file, content, 'utf8');
@@ -410,7 +419,7 @@ module.exports = {
   rules: { 'foo/bar': 'error', 'foo/new': 'error' },
 };
 `,
-      [nested]: `module.exports = { rules: { bar: {}, new: {} } };`,
+      [nested]: `module.exports = { rules: { bar: { create() {} }, new: { create() {} } } };`,
       [inProject]: plugin('warn'),
     });
 
@@ -567,8 +576,8 @@ module.exports = {
         name: 'eslint-plugin-foo',
         exports: { import: './index.mjs', require: './index.cjs' },
       }),
-      'node_modules/eslint-plugin-foo/index.mjs': `export default { rules: { imported: {} } };`,
-      'node_modules/eslint-plugin-foo/index.cjs': `module.exports = { rules: { required: {} } };`,
+      'node_modules/eslint-plugin-foo/index.mjs': `export default { rules: { imported: { create() {} } } };`,
+      'node_modules/eslint-plugin-foo/index.cjs': `module.exports = { rules: { required: { create() {} } } };`,
     });
 
     expect(config.rules).toEqual({ 'foo/imported': 'error' });
@@ -613,7 +622,37 @@ module.exports = {
       {
         'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
         [nested]: plugin('warn'),
-        [inProject]: `module.exports = { meta: { name: 'foo-new' }, rules: { bar: {} } };`,
+        [inProject]: `module.exports = { meta: { name: 'foo-new' }, rules: { bar: { create() {} } } };`,
+      },
+    ],
+    [
+      'and are an npm alias in the project',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [nested]: plugin('warn'),
+        [inProject]: plugin('warn'),
+        'node_modules/eslint-plugin-foo/package.json': `{ "name": "eslint-plugin-real-name" }`,
+      },
+    ],
+    [
+      'and have rules which are only a function',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [nested]: plugin('warn'),
+        [inProject]: `module.exports = { rules: { bar: () => ({}) } };`,
+      },
+    ],
+    [
+      'and export other rules for `node-addons`',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [nested]: plugin('warn'),
+        'node_modules/eslint-plugin-foo/package.json': JSON.stringify({
+          name: 'eslint-plugin-foo',
+          exports: { 'node-addons': './index.js', import: './import.js' },
+        }),
+        [inProject]: plugin('warn'),
+        'node_modules/eslint-plugin-foo/import.js': plugin('warn', 'other'),
       },
     ],
   ] as [string, Record<string, string>][])(
@@ -669,4 +708,28 @@ module.exports = { extends: ['plugin:foo/recommended'] };
       expect(result.config.rules).toEqual({ 'no-debugger': 'error' });
     }
   );
+
+  it('works when a package with its own `@eslint/eslintrc` loads the patch first', () => {
+    const wrapper = 'node_modules/wrapper';
+    const eslintrc = path.join(
+      projectRoot,
+      'node_modules/@eslint/eslintrc/lib/index.js'
+    );
+    const { config } = migrate({
+      'eslint.config.mjs': `export { default } from 'wrapper';`,
+      [`${wrapper}/package.json`]: `{ "type": "module", "exports": "./index.js" }`,
+      [`${wrapper}/index.js`]: `import { createRequire } from 'node:module';
+import { FlatCompat } from ${JSON.stringify(pathToFileURL(eslintrc).href)};
+createRequire(import.meta.url)('@rushstack/eslint-patch/modern-module-resolution');
+const compat = new FlatCompat({ baseDirectory: process.cwd() });
+export default compat.extends('foo');
+`,
+      // the project itself can't reach `@eslint/eslintrc`
+      'node_modules/@eslint/eslintrc/package.json': `{ "exports": {} }`,
+      [`${shared}/index.js`]: `module.exports = { extends: ['plugin:foo/recommended'] };`,
+      [nested]: plugin('error'),
+    });
+
+    expect(config.rules).toEqual({ 'no-debugger': 'error' });
+  });
 });
