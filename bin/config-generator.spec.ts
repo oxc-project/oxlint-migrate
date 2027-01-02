@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -30,7 +36,7 @@ export default defineConfig({
     }
   );
 
-  it.each(['.oxlintrc.json', '.oxlintrc.jsonc'])(
+  it.each(['.oxlintrc.json', '.oxlintrc.jsonc', 'lint-config', '.oxlintrc'])(
     'generates formatted JSON for %s',
     (path) => {
       const config = createConfig();
@@ -83,6 +89,27 @@ module.exports = defineConfig({
 });`);
       }
     );
+
+    it('reads a package.json with a byte order mark', () => {
+      writePackageJson(tempDir, '\uFEFF{"type":"commonjs"}');
+
+      expect(
+        getConfigContent(path.join(tempDir, 'oxlint.config.js'), createConfig())
+      ).toContain('module.exports = defineConfig(');
+    });
+
+    it('uses the package of the target for a dangling symlink', () => {
+      writePackageJson(tempDir, '{"type":"module"}');
+      const nestedDir = path.join(tempDir, 'nested');
+      mkdirSync(nestedDir);
+      writePackageJson(nestedDir, '{"type":"commonjs"}');
+      const link = path.join(tempDir, 'oxlint.config.js');
+      symlinkSync(path.join('nested', 'target.js'), link);
+
+      expect(getConfigContent(link, createConfig())).toContain(
+        'module.exports = defineConfig('
+      );
+    });
 
     it.each(['{}', '{"type":"module"}', '{ invalid'])(
       'generates an ES module when the nearest package.json is %s',

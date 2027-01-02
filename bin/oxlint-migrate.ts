@@ -89,16 +89,21 @@ const warnIfTsconfigHasBaseUrl = (reporter: DefaultReporter): void => {
  * touches neither the existing config file nor an older backup.
  */
 const writeConfigFile = (filePath: string, content: string): void => {
+  if (!existsSync(filePath)) {
+    // Nothing to back up. Write directly, so that a dangling symlink is kept
+    // and its target gets created.
+    writeFileSync(filePath, content);
+    return;
+  }
+
   const temporaryPath = `${filePath}.${process.pid}.tmp`;
   const backupPath = `${filePath}.bak`;
   let hasBackup = false;
 
   try {
     writeFileSync(temporaryPath, content);
-    if (existsSync(filePath)) {
-      renameSync(filePath, backupPath);
-      hasBackup = true;
-    }
+    renameSync(filePath, backupPath);
+    hasBackup = true;
     renameSync(temporaryPath, filePath);
   } catch (error) {
     rmSync(temporaryPath, { force: true });

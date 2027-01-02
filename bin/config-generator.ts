@@ -1,9 +1,37 @@
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { OxlintConfig } from '../src/types.js';
 
 const getJsonConfigContent = (config: OxlintConfig): string => {
   return JSON.stringify(config, null, 2);
+};
+
+const MAX_SYMLINKS = 40;
+
+/**
+ * Returns the real directory in which the config file ends up. Writing to a
+ * dangling symlink creates its target, so those links are followed.
+ */
+const getRealDirectory = (filePath: string): string => {
+  let target = path.resolve(filePath);
+  try {
+    for (let i = 0; i < MAX_SYMLINKS && !existsSync(target); i++) {
+      const directory = realpathSync(path.dirname(target));
+      target = path.resolve(
+        directory,
+        readlinkSync(path.join(directory, path.basename(target)))
+      );
+    }
+  } catch {
+    // Not a symlink, or the directory does not exist.
+  }
+
+  const directory = path.dirname(target);
+  try {
+    return realpathSync(directory);
+  } catch {
+    return directory;
+  }
 };
 
 /**
@@ -12,12 +40,7 @@ const getJsonConfigContent = (config: OxlintConfig): string => {
  * so ES modules can be used there.
  */
 const isInCommonJsPackage = (filePath: string): boolean => {
-  let directory = path.dirname(path.resolve(filePath));
-  try {
-    directory = realpathSync(directory);
-  } catch {
-    // The directory does not exist, continue with the unresolved path.
-  }
+  let directory = getRealDirectory(filePath);
 
   while (true) {
     let content: string | undefined;
@@ -29,7 +52,8 @@ const isInCommonJsPackage = (filePath: string): boolean => {
 
     if (content !== undefined) {
       try {
-        return JSON.parse(content)?.type === 'commonjs';
+        // Node.js ignores a byte order mark, `JSON.parse` rejects it.
+        return JSON.parse(content.replace(/^\uFEFF/, ''))?.type === 'commonjs';
       } catch {
         return false;
       }
@@ -65,8 +89,11 @@ module.exports = defineConfig(${configLiteral});`;
 export default defineConfig(${configLiteral});`;
 };
 
+/**
+ * Oxlint reads config files without an extension as JSON.
+ */
 export const isJsonConfigFile = (filePath: string): boolean =>
-  filePath.endsWith('.json') || filePath.endsWith('.jsonc');
+  ['.json', '.jsonc', ''].includes(path.extname(filePath));
 
 export const getConfigContent = (
   filePath: string,

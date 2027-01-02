@@ -1,11 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -341,19 +343,22 @@ describe('output file', () => {
     }
   );
 
-  it.each(['out.json', 'out.jsonc'])('merges into %s', (fileName) => {
-    const existing = JSON.stringify({ rules: { 'no-debugger': 'error' } });
-    write(fileName, existing);
+  it.each(['out.json', 'out.jsonc', 'lint-config'])(
+    'merges into %s',
+    (fileName) => {
+      const existing = JSON.stringify({ rules: { 'no-debugger': 'error' } });
+      write(fileName, existing);
 
-    const { status } = migrate('--output-file', fileName, '--merge');
+      const { status } = migrate('--output-file', fileName, '--merge');
 
-    expect(status).toBe(0);
-    expect(JSON.parse(read(fileName)).rules).toStrictEqual({
-      'no-console': 'error',
-      'no-debugger': 'error',
-    });
-    expect(read(`${fileName}.bak`)).toBe(existing);
-  });
+      expect(status).toBe(0);
+      expect(JSON.parse(read(fileName)).rules).toStrictEqual({
+        'no-console': 'error',
+        'no-debugger': 'error',
+      });
+      expect(read(`${fileName}.bak`)).toBe(existing);
+    }
+  );
 
   it('only replaces comments with --replace-eslint-comments, --merge and a .ts output file', () => {
     write(
@@ -383,6 +388,19 @@ describe('output file', () => {
     expect(stderr).toContain('Unsupported config file extension');
     expect(read('out.yaml')).toBe('current');
     expect(read('out.yaml.bak')).toBe('older');
+  });
+
+  it('creates the target of a dangling symlink and keeps the link', () => {
+    symlinkSync('target.json', path.join(tempDir, 'out.json'));
+
+    expect(migrate('--output-file', 'out.json').status).toBe(0);
+
+    expect(lstatSync(path.join(tempDir, 'out.json')).isSymbolicLink()).toBe(
+      true
+    );
+    expect(JSON.parse(read('target.json')).rules).toStrictEqual({
+      'no-console': 'error',
+    });
   });
 
   it('does not move an older backup when no output file exists', () => {
