@@ -91,34 +91,75 @@ export function rewriteGlobPattern(pattern: string): string {
   return anchorRootOnlyPattern(rewriteExtglobPattern(pattern));
 }
 
-const expandBraces = (pattern: string): string[] => {
-  const choices = /\{([^{}]*)\}|\[(\w+)\]/.exec(pattern);
-  if (!choices) return [pattern];
-  const [match, braces, characters] = choices;
-  const before = pattern.slice(0, choices.index);
-  const after = pattern.slice(choices.index + match.length);
-  // `[jt]` is the same as `{j,t}`.
-  return (
-    characters === undefined ? braces.split(',') : characters.split('')
-  ).flatMap((choice) => expandBraces(before + choice + after));
+// Avoids that patterns with many choices or `**` take too long.
+const MAX_PATTERNS = 200;
+
+/** Returns nothing if there are too many choices. */
+const expandBraces = (pattern: string): string[] | undefined => {
+  let patterns = [pattern];
+  for (;;) {
+    const expanded = patterns.flatMap((item) => {
+      const choices = /\{([^{}]*)\}|\[(\w+)\]/.exec(item);
+      if (!choices) return [item];
+      const [match, braces, characters] = choices;
+      const before = item.slice(0, choices.index);
+      const after = item.slice(choices.index + match.length);
+      // `[jt]` is the same as `{j,t}`.
+      return (
+        characters === undefined ? braces.split(',') : characters.split('')
+      ).map((choice) => before + choice + after);
+    });
+    if (expanded.length > MAX_PATTERNS) return undefined;
+    if (expanded.every((item, index) => item === patterns[index])) {
+      return expanded;
+    }
+    patterns = expanded;
+  }
 };
 
-const toRegExp = (pattern: string): RegExp => {
-  // `**` only crosses directories when it is a whole path segment.
-  const source = pattern.replace(
-    /(?<![^/])\*\*\/|(?<![^/])\*\*$|\*+|\?|[.+^$|]/g,
-    (token, offset: number) => {
-      if (token === '?') return '[^/]';
-      if (!token.startsWith('*')) return `\\${token}`;
-      if (token === '**/') return '(?:.*/)?';
-      const isSegment =
-        token === '**' &&
-        offset + 2 === pattern.length &&
-        (offset === 0 || pattern[offset - 1] === '/');
-      return isSegment ? '.*' : '[^/]*';
+const matchesName = (pattern: string, name: string): boolean => {
+  let position = 0;
+  let star = -1;
+  let starPosition = 0;
+  let index = 0;
+  while (index < name.length) {
+    if (pattern[position] === '*') {
+      star = position++;
+      starPosition = index;
+    } else if (pattern[position] === '?' || pattern[position] === name[index]) {
+      position++;
+      index++;
+    } else if (star !== -1) {
+      // Let the last `*` match one more character.
+      position = star + 1;
+      index = ++starPosition;
+    } else {
+      return false;
     }
-  );
-  return new RegExp(`^${source}$`, 's');
+  }
+  return /^\**$/.test(pattern.slice(position));
+};
+
+const matchesPath = (pattern: string, path: string): boolean => {
+  const names = path.split('/');
+  const segments = pattern.split('/');
+  // Whether the segments so far, from the end, match the names from each index on.
+  let matches = [...names.map(() => false), true];
+  for (const [index, segment] of [...segments.entries()].reverse()) {
+    const next = matches;
+    matches = next.map(() => false);
+    for (let i = names.length; i >= 0; i--) {
+      if (segment !== '**') {
+        matches[i] =
+          i < names.length && next[i + 1] && matchesName(segment, names[i]);
+      } else if (index === segments.length - 1) {
+        matches[i] = i < names.length;
+      } else {
+        matches[i] = next[i] || (i < names.length && matches[i + 1]);
+      }
+    }
+  }
+  return matches[0];
 };
 
 // Paths that `pattern` matches. `\0` stands for any character, so only a wildcard can match it.
@@ -137,27 +178,26 @@ const getSamplePaths = (pattern: string): string[] =>
 /** Whether the pattern only uses `*`, `**`, `?`, `{a,b}` and `[ab]`. */
 const isSimplePattern = (pattern: string) =>
   !/[\\!()]|\{[^{},]*\}/.test(pattern) &&
-  expandBraces(pattern).every((item) => !/[{}[\]]/.test(item));
+  (expandBraces(pattern)?.every((item) => !/[{}[\]]/.test(item)) ?? false);
 
 export const isLiteralPath = (pattern: string) =>
   isSimplePattern(pattern) && !/[*?{}[\]]/.test(pattern);
 
 const normalizePattern = (pattern: string): string[] =>
-  expandBraces(pattern).map((item) => item.replace(/^\.\//, ''));
+  (expandBraces(pattern) ?? []).map((item) => item.replace(/^\.\//, ''));
 
 const coversCache = new Map<string, boolean>();
 const coversPattern = (patterns: string[], other: string): boolean => {
   const key = JSON.stringify([patterns, other]);
   let result = coversCache.get(key);
   if (result === undefined) {
-    const matchers = patterns
+    const candidates = patterns
       .filter(isSimplePattern)
-      .flatMap(normalizePattern)
-      .map(toRegExp);
+      .flatMap(normalizePattern);
     result = normalizePattern(other).every((pattern) => {
       const paths = getSamplePaths(pattern);
-      return matchers.some((matcher) =>
-        paths.every((path) => matcher.test(path))
+      return candidates.some((candidate) =>
+        paths.every((path) => matchesPath(candidate, path))
       );
     });
     coversCache.set(key, result);
@@ -239,43 +279,55 @@ const getSharedNames = (first: string, second: string): SharedPatterns => {
   return { patterns, isComplete: true };
 };
 
-const getSharedPaths = (first: string[], second: string[]): SharedPatterns => {
+const getSharedPaths = (
+  first: string[],
+  second: string[],
+  cache = new Map<string, SharedPatterns>()
+): SharedPatterns => {
   if (first.length === 0 || second.length === 0) {
     const isSame = first.length === second.length;
     return { patterns: isSame ? [''] : [], isComplete: true };
   }
-  const results: SharedPatterns[] = [];
-  const add = (segments: SharedPatterns, rest: SharedPatterns) => {
+  // Both are always the end of the same two patterns.
+  const key = `${first.length} ${second.length}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const patterns = new Set<string>();
+  let isComplete = true;
+  const add = (names: SharedPatterns | undefined, rest: SharedPatterns) => {
     if (rest.patterns.length === 0 && rest.isComplete) return;
-    results.push({
-      patterns: segments.patterns.flatMap((segment) =>
-        rest.patterns.map((path) => (path ? `${segment}/${path}` : segment))
-      ),
-      isComplete: segments.isComplete && rest.isComplete,
-    });
+    isComplete &&= rest.isComplete && (names?.isComplete ?? true);
+    for (const path of rest.patterns) {
+      for (const name of names?.patterns ?? [undefined]) {
+        patterns.add([name, path].filter(Boolean).join('/'));
+      }
+    }
   };
   const [segment, ...rest] = first;
   const [otherSegment, ...otherRest] = second;
   const asShared = (name: string) => ({ patterns: [name], isComplete: true });
   if (segment === '**' && otherSegment === '**') {
-    add(asShared('**'), getSharedPaths(rest, second));
-    add(asShared('**'), getSharedPaths(first, otherRest));
+    add(asShared('**'), getSharedPaths(rest, second, cache));
+    add(asShared('**'), getSharedPaths(first, otherRest, cache));
   } else if (segment === '**') {
-    results.push(getSharedPaths(rest, second));
-    add(asShared(otherSegment), getSharedPaths(first, otherRest));
+    add(undefined, getSharedPaths(rest, second, cache));
+    add(asShared(otherSegment), getSharedPaths(first, otherRest, cache));
   } else if (otherSegment === '**') {
-    results.push(getSharedPaths(first, otherRest));
-    add(asShared(segment), getSharedPaths(rest, second));
+    add(undefined, getSharedPaths(first, otherRest, cache));
+    add(asShared(segment), getSharedPaths(rest, second, cache));
   } else {
     const shared = getSharedNames(segment, otherSegment);
     if (shared.patterns.length > 0 || !shared.isComplete) {
-      add(shared, getSharedPaths(rest, otherRest));
+      add(shared, getSharedPaths(rest, otherRest, cache));
     }
   }
-  return {
-    patterns: results.flatMap(({ patterns }) => patterns),
-    isComplete: results.every(({ isComplete }) => isComplete),
-  };
+  const result =
+    patterns.size > MAX_PATTERNS
+      ? { patterns: [], isComplete: false }
+      : { patterns: [...patterns], isComplete };
+  cache.set(key, result);
+  return result;
 };
 
 const sharedCache = new Map<string, SharedPatterns>();
@@ -327,4 +379,35 @@ export function simplifyPatterns(patterns: string[]): string[] {
   return [...extensions].map(([stem, items]) =>
     items.length > 1 ? `${stem}{${items.join(',')}}` : stem + items[0]
   );
+}
+
+/** Patterns relative to `directory` for the files in it that `pattern` matches. */
+export function getPatternsInDirectory(
+  pattern: string,
+  directory: string
+): string[] {
+  const getRest = (segments: string[], directories: string[]): string[][] => {
+    if (directories.length === 0) return [segments];
+    const [segment, ...rest] = segments;
+    const [name, ...otherNames] = directories;
+    if (segment === undefined) return [];
+    if (segment === '**') {
+      return [...getRest(rest, directories), ...getRest(segments, otherNames)];
+    }
+    const isMatch =
+      segment === name ||
+      (isSimplePattern(segment) && coversPattern([segment], name));
+    return isMatch ? getRest(rest, otherNames) : [];
+  };
+  const patterns = isSimplePattern(pattern)
+    ? normalizePattern(pattern)
+    : [pattern.replace(/^\.\//, '')];
+  return removeCoveredPatterns([
+    ...new Set(
+      patterns
+        .flatMap((item) => getRest(item.split('/'), directory.split('/')))
+        .map((segments) => segments.join('/'))
+        .filter(Boolean)
+    ),
+  ]);
 }

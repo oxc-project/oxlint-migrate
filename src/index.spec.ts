@@ -825,6 +825,7 @@ describe('main', () => {
         { basePath: path.resolve('src'), rules: { eqeqeq: 'error' } },
         { basePath: 'src/../other', rules: { eqeqeq: 'warn' } },
         { basePath: 'app/[id]', rules: { eqeqeq: 'off' } },
+        { basePath: 'a/@(b)', files: ['*.js'], rules: { eqeqeq: 'off' } },
         { basePath: path.resolve(), rules: { 'no-debugger': 'error' } },
         { basePath: '../outside', rules: { 'no-debugger': 'off' } },
       ],
@@ -833,7 +834,33 @@ describe('main', () => {
         overrides: [
           { files: ['src/**/*'], rules: { eqeqeq: 'error' } },
           { files: ['other/**/*'], rules: { eqeqeq: 'warn' } },
-          { files: ['app/\\[id\\]/**/*'], rules: { eqeqeq: 'off' } },
+          {
+            files: ['app/\\[id\\]/**/*', 'a/@\\(b\\)/*.js'],
+            rules: { eqeqeq: 'off' },
+          },
+        ],
+      },
+    ],
+    [
+      'limits a `basePath` above the project to the project',
+      [
+        {
+          basePath: '..',
+          files: [`${path.basename(process.cwd())}/src/*.js`, 'other/*.js'],
+          ignores: ['**/*.test.js', 'other/**'],
+          rules: { eqeqeq: 'error' },
+        },
+        { basePath: '..', files: ['other/*.js'], rules: { eqeqeq: 'off' } },
+        { basePath: '..', rules: { 'no-debugger': 'error' } },
+      ],
+      {
+        rules: { 'no-debugger': 'error' },
+        overrides: [
+          {
+            files: ['src/*.js'],
+            excludeFiles: ['**/*.test.js'],
+            rules: { eqeqeq: 'error' },
+          },
         ],
       },
     ],
@@ -1035,6 +1062,26 @@ describe('main', () => {
       );
 
       expect(overrides).toEqual([existing]);
+    });
+
+    test('keeps a later value when an override in between replaces the existing one', async () => {
+      const existing: OxlintConfigOverride = {
+        files: ['./a.js', './b.js'],
+        rules: { 'no-debugger': 'error' },
+      };
+      const overrides = await migrate(
+        [
+          { files: js, rules: { 'no-debugger': 'off' } },
+          { files: ['a.js'], rules: { 'no-debugger': 'error' } },
+        ],
+        [structuredClone(existing)]
+      );
+
+      expect(overrides).toEqual([
+        existing,
+        { files: js, rules: { 'no-debugger': 'off' } },
+        { files: ['./a.js'], rules: { 'no-debugger': 'error' } },
+      ]);
     });
 
     test('does not add values again when cleanup joined their files', async () => {

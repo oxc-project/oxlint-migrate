@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   coversPatterns,
+  getPatternsInDirectory,
   getSharedPatterns,
   hasUnsupportedExtglobPattern,
   intersectFilePatterns,
@@ -133,4 +134,48 @@ test('simplifyPatterns', () => {
       'bin/cli',
     ])
   ).toEqual(['**/*.test.{ts,tsx}', 'a.js', 'bin/cli']);
+});
+
+describe('getPatternsInDirectory', () => {
+  test.each([
+    ['project/src/*.js', 'project', ['src/*.js']],
+    ['**/*.js', 'project', ['**/*.js']],
+    ['**/project/*.js', 'project', ['*.js', '**/project/*.js']],
+    ['*/a/**', 'b/a', ['**']],
+    ['{project,other}/a.js', 'project', ['a.js']],
+    ['project/[a-c].js', 'project', ['[a-c].js']],
+    ['*.js', 'project', []],
+    ['other/**', 'project', []],
+  ])('%s in %s: %j', (pattern, directory, expected) => {
+    expect(getPatternsInDirectory(pattern, directory)).toEqual(expected);
+  });
+});
+
+describe('patterns with many possibilities', () => {
+  const repeat = (part: string, end: string) => part.repeat(30) + end;
+
+  test('finds no shared files', () => {
+    const shared = getSharedPatterns(
+      repeat('**/a/', 'x.js'),
+      repeat('**/b/', 'y.js')
+    );
+    expect(shared).toEqual({ patterns: [], isComplete: true });
+  }, 1000);
+
+  test('stops when there are too many', () => {
+    for (const [first, second] of [
+      [repeat('**/a/', '**/*.js'), repeat('**/b/', '**/*.js')],
+      [repeat('{a,b}', '*.js'), 'a*.js'],
+    ]) {
+      const shared = getSharedPatterns(first, second);
+      expect(shared).toEqual({ patterns: [], isComplete: false });
+    }
+  }, 1000);
+
+  test('compares many wildcards', () => {
+    expect(coversPatterns([repeat('*a', '')], [repeat('a', 'b')])).toBe(false);
+    expect(coversPatterns([repeat('**/a/', 'x.js')], ['**/a/x.js'])).toBe(
+      false
+    );
+  }, 1000);
 });

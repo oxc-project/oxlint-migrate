@@ -23,6 +23,7 @@ import {
 import { processConfigFiles } from './files.js';
 import {
   coversPatterns,
+  getPatternsInDirectory,
   getSharedPatterns,
   isLiteralPath,
   simplifyPatterns,
@@ -272,34 +273,41 @@ const mayShareFiles = (a: ESLint.Config, b: ESLint.Config): boolean => {
 const applyBasePath = (config: ESLint.Config): ESLint.Config[] => {
   const { basePath, files, ignores, ...rest } = config;
   if (!basePath) return [config];
-  const directory = path
-    .relative(process.cwd(), path.resolve(basePath))
-    .replaceAll(path.sep, '/');
-  // The project is inside of `basePath`.
-  if (/^(?:\.\.(?:\/|$))*$/.test(directory)) {
-    return [{ ...rest, ...(files && { files }), ...(ignores && { ignores }) }];
-  }
-  if (directory.startsWith('../') || path.isAbsolute(directory)) return [];
+  const getRelative = (from: string, to: string) =>
+    path.relative(from, to).replaceAll(path.sep, '/');
+  const project = process.cwd();
+  const base = path.resolve(basePath);
+  const directory = getRelative(project, base);
+  // Set if the project is inside of `basePath`.
+  const projectDirectory = getRelative(base, project);
+  const isOutside = (relative: string) =>
+    /^\.\.(?:\/|$)/.test(relative) || path.isAbsolute(relative);
+  if (isOutside(directory) && isOutside(projectDirectory)) return [];
 
-  const escaped = directory.replace(/[*?{}[\]!\\]/g, String.raw`\$&`);
-  const add = <T>(pattern: T): T | string => {
-    if (typeof pattern !== 'string') return pattern;
+  const escaped = directory.replace(/[*?{}[\]()!\\]/g, String.raw`\$&`);
+  const convert = (pattern: string): string[] => {
     const [, negated, file] = /^(!?)(?:\.\/)?(.*)$/s.exec(pattern)!;
-    return `${negated}${escaped}/${file}`;
+    if (!directory) return [pattern];
+    const converted = isOutside(directory)
+      ? getPatternsInDirectory(file, projectDirectory)
+      : [`${escaped}/${file}`];
+    return converted.map((item) => negated + item);
   };
   const isGlobalIgnores = Object.entries(rest).every(
     ([key, value]) => key === 'name' || value === undefined
   );
   const result: ESLint.Config = { ...rest };
-  if (ignores) result.ignores = ignores.map(add);
+  if (ignores) result.ignores = ignores.flatMap(convert);
   if (files) {
-    result.files = [files].flat().map((file) => {
-      if (!Array.isArray(file)) return add(file);
+    result.files = [files].flat().flatMap((file): (string | string[])[] => {
+      if (typeof file === 'string') return convert(file);
+      if (!Array.isArray(file)) return [file];
       // Reduce patterns that all have to match first. Unsupported ones are reported later.
       const [pattern] = processConfigFiles([file]);
-      return pattern === undefined ? file : add(pattern);
+      return pattern === undefined ? [file] : convert(pattern);
     });
-  } else if (!isGlobalIgnores) {
+    if (result.files.length === 0) return [];
+  } else if (!isGlobalIgnores && directory && !isOutside(directory)) {
     result.files = [`${escaped}/**/*`];
   }
   return [result];

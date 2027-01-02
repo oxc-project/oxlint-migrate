@@ -1,3 +1,4 @@
+import { coversPatterns } from './glob.js';
 import { mergeOverrideProperties } from './plugins_rules.js';
 import type { OxlintConfigOverride } from './types.js';
 import { isEqualDeep } from './utilities.js';
@@ -28,6 +29,28 @@ export const createOverrideMerger = (
       env: new Set(Object.keys(override.env ?? {})),
       globals: new Set(Object.keys(override.globals ?? {})),
     }));
+  /** Whether an override after `override` gives the files of `migrated` another value. */
+  const isReplacedLater = (
+    override: OxlintConfigOverride,
+    migrated: OxlintConfigOverride,
+    name: string,
+    value: unknown
+  ) =>
+    overrides.slice(overrides.indexOf(override) + 1).some((later) => {
+      const rule = Object.entries(later.rules ?? {}).find(
+        ([key]) => getRuleName(key) === name
+      );
+      if (!rule || isEqualDeep(rule[1], value)) return false;
+      const before = existing.find((entry) => entry.override === later);
+      return (
+        // A migrated value comes from an earlier ESLint config.
+        !before?.rules.has(name) ||
+        (coversPatterns(later.files, migrated.files) &&
+          (!later.excludeFiles?.length ||
+            isEqualDeep(later.excludeFiles, migrated.excludeFiles)))
+      );
+    });
+
   return {
     /**
      * Remove the rules that an existing override sets for the same files.
@@ -42,7 +65,8 @@ export const createOverrideMerger = (
             (hasSameFiles(override, migrated) ||
               (isEqualDeep(override.excludeFiles, migrated.excludeFiles) &&
                 isEqualDeep(rules.get(name), value) &&
-                migrated.files.every((file) => override.files.includes(file))))
+                migrated.files.every((file) => override.files.includes(file)) &&
+                !isReplacedLater(override, migrated, name, value)))
         );
         if (isExisting) delete migrated.rules![rule];
       }
