@@ -20,6 +20,7 @@ import {
   resolveJsPluginRuleName,
 } from './jsPlugins.js';
 import { processConfigFiles } from './files.js';
+import { coversPatterns } from './glob.js';
 import { buildUnsupportedRuleExplanations, isEqualDeep } from './utilities.js';
 
 const allRules = Object.values(rules).flat();
@@ -205,7 +206,10 @@ const mergeRuleConfig = (
 const hasOptions = (value: unknown): boolean =>
   Array.isArray(value) && value.length > 1;
 
-// Whether `config` applies to all files of `other`. Compares the patterns as text, so `*.ts` does not cover `*.test.ts`.
+const hasNegatedPattern = (patterns: string[]): boolean =>
+  patterns.some((pattern) => pattern.startsWith('!'));
+
+/** Whether `config` is known to apply to all files of `other`. */
 const coversFilesOf = (
   config: ESLint.Config,
   other: ESLint.Config
@@ -214,52 +218,58 @@ const coversFilesOf = (
   if (basePath && basePath !== other.basePath) return false;
   if (files === undefined) return true;
   if (other.files === undefined) return false;
-  const own = processConfigFiles(files);
+  const otherIgnores = other.ignores ?? [];
   return (
-    (own.includes('**/*') ||
-      processConfigFiles(other.files).every((file) => own.includes(file))) &&
-    (!ignores?.length || isEqualDeep(ignores, other.ignores))
+    coversPatterns(
+      processConfigFiles(files),
+      processConfigFiles(other.files)
+    ) &&
+    (!ignores?.length ||
+      isEqualDeep(ignores, otherIgnores) ||
+      (!hasNegatedPattern([...ignores, ...otherIgnores]) &&
+        coversPatterns(otherIgnores, ignores)))
+  );
+};
+
+/** `config`, limited to the files that `other` also applies to if `ignores` can express that. */
+const getSharedFiles = (
+  config: ESLint.Config,
+  other: ESLint.Config
+): ESLint.Config => {
+  const ignores = [
+    ...new Set([...(config.ignores ?? []), ...(other.ignores ?? [])]),
+  ];
+  if (hasNegatedPattern(ignores)) return config;
+  const shared = [
+    { ...config, ignores },
+    { ...config, files: other.files, basePath: other.basePath, ignores },
+  ];
+  return (
+    shared.find(
+      (item) => coversFilesOf(config, item) && coversFilesOf(other, item)
+    ) ?? config
   );
 };
 
 /**
- * A config with `ignores` and `rules` but no `files` goes into the root config, and its `ignores` into `ignorePatterns`,
- * so Oxlint never sees the files it skips. If a `!` pattern brings them back, turn its rules into an override instead.
+ * In a config that sets more than `ignores`, they only limit that config.
+ * Turn its rules into an override, so that the `ignores` don't end up in `ignorePatterns`.
  */
-const splitReincludedIgnores = (
-  configs: ESLint.Config[],
-  ignorePatterns: string[] = []
-): ESLint.Config[] => {
-  // The order in which `transformIgnorePatterns` writes them
-  const patterns = [
-    ...new Set([
-      ...ignorePatterns,
-      ...configs.flatMap(({ files, ignores }) =>
-        files ? [] : (ignores ?? [])
-      ),
-    ]),
+const splitLocalIgnores = (config: ESLint.Config): ESLint.Config[] => {
+  const { files, ignores, rules, name, basePath, plugins } = config;
+  if (
+    files ||
+    !rules ||
+    !ignores?.length ||
+    // `excludeFiles` can't express these
+    hasNegatedPattern(ignores)
+  ) {
+    return [config];
+  }
+  return [
+    { ...config, ignores: undefined, rules: undefined },
+    { name, basePath, plugins, files: ['**/*'], ignores, rules },
   ];
-  return configs.flatMap((config) => {
-    const { files, ignores, rules } = config;
-    if (
-      files ||
-      !rules ||
-      !ignores?.length ||
-      // `excludeFiles` can't express these
-      ignores.some((pattern) => pattern.startsWith('!'))
-    ) {
-      return [config];
-    }
-    const first = Math.min(...ignores.map((item) => patterns.indexOf(item)));
-    if (!patterns.slice(first).some((pattern) => pattern.startsWith('!'))) {
-      return [config];
-    }
-    const { name, basePath, plugins } = config;
-    return [
-      { ...config, rules: undefined },
-      { name, basePath, plugins, files: ['**/*'], ignores, rules },
-    ];
-  });
 };
 
 const getStrictness = (value: unknown): number =>
@@ -295,10 +305,9 @@ export const getOxlintRuleName = (rule: string, options?: Options): string => {
  */
 export const resolveRuleOrder = (
   configs: ESLint.Config[],
-  options: Options,
-  ignorePatterns?: string[]
+  options: Options
 ): ESLint.Config[] => {
-  configs = splitReincludedIgnores(configs, ignorePatterns);
+  configs = configs.flatMap(splitLocalIgnores);
   // The same object can be listed twice, so give each entry its own.
   configs = configs.map((config) => ({ ...config }));
   const ruleConfigs = configs.filter(
@@ -352,7 +361,8 @@ export const resolveRuleOrder = (
           other.files &&
           !coversFilesOf(other, config) &&
           names.some((name) => Object.hasOwn(other.rules!, name))
-      );
+      )
+      .map((other) => getSharedFiles(other, config));
     const isForAllFiles = processConfigFiles(config.files).includes('**/*');
     const repeated: ESLint.Config[] = [];
     for (const [i, other] of earlier.entries()) {

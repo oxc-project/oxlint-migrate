@@ -46,9 +46,7 @@ const buildConfig = (
   oxlintConfig?: OxlintConfig,
   options?: Options
 ): OxlintConfig => {
-  if (options?.merge) {
-    configs = resolveRuleOrder(configs, options, oxlintConfig?.ignorePatterns);
-  }
+  if (options?.merge) configs = resolveRuleOrder(configs, options);
   if (oxlintConfig === undefined) {
     // when upgrading and no configuration is found, we use the default configuration from oxlint
     if (options?.merge) {

@@ -90,3 +90,64 @@ function anchorRootOnlyPattern(pattern: string): string {
 export function rewriteGlobPattern(pattern: string): string {
   return anchorRootOnlyPattern(rewriteExtglobPattern(pattern));
 }
+
+const expandBraces = (pattern: string): string[] => {
+  const braces = /\{([^{}]*)\}/.exec(pattern);
+  if (!braces) return [pattern];
+  const before = pattern.slice(0, braces.index);
+  const after = pattern.slice(braces.index + braces[0].length);
+  return braces[1]
+    .split(',')
+    .flatMap((choice) => expandBraces(before + choice + after));
+};
+
+const toRegExp = (pattern: string): RegExp =>
+  new RegExp(
+    `^${pattern.replace(
+      /(?<![^/])\*\*\/|(?<![^/])\*\*$|\*+|\?|[.+^$()|{}]/g,
+      (token) => {
+        if (token === '**/') return '(?:.*/)?';
+        if (token === '?') return '[^/]';
+        if (!token.startsWith('*')) return `\\${token}`;
+        return token === '**' ? '.*' : '[^/]*';
+      }
+    )}$`,
+    's'
+  );
+
+// Paths that `pattern` matches. `\0` stands for any character, so only a wildcard can match it.
+const getSamplePaths = (pattern: string): string[] =>
+  ['', '\0/', '\0/\0/'].flatMap((directories) =>
+    ['', '\0\0'].map((characters) =>
+      pattern
+        .replace(/(?<![^/])\*\*\//g, () => directories)
+        .replace(/(?<![^/])\*\*$/, () => `${directories}\0`)
+        .replace(/\*+/g, () => characters)
+        .replaceAll('?', '\0')
+    )
+  );
+
+/**
+ * Whether `patterns` match every file that `others` match, such as `**\/*.ts` and `**\/*.test.ts`.
+ * Compares patterns with other syntax than `*`, `**`, `?` and `{a,b}` as text.
+ */
+export function coversPatterns(patterns: string[], others: string[]): boolean {
+  const isSimple = (pattern: string) => !/[\\[\]!()]/.test(pattern);
+  const normalize = (items: string[]) =>
+    items
+      .filter(isSimple)
+      .flatMap(expandBraces)
+      .map((pattern) => pattern.replace(/^\.\//, ''));
+  const matchers = normalize(patterns).map(toRegExp);
+  return others.every(
+    (other) =>
+      patterns.includes(other) ||
+      (isSimple(other) &&
+        normalize([other]).every((pattern) => {
+          const paths = getSamplePaths(pattern);
+          return matchers.some((matcher) =>
+            paths.every((path) => matcher.test(path))
+          );
+        }))
+  );
+}

@@ -165,7 +165,9 @@ describe('main', () => {
       { merge: true, jsPlugins: true }
     );
 
-    expect(result.rules).toEqual({ 'mocha/max-top-level-suites': 'error' });
+    expect(result.overrides?.[0].rules).toEqual({
+      'mocha/max-top-level-suites': 'error',
+    });
   });
 
   test('merge root rules preserves an existing Oxlint value', async () => {
@@ -600,21 +602,54 @@ describe('main', () => {
       [{ files: ['**/*'], excludeFiles: testJs, rules: { eqeqeq: 'off' } }],
     ],
     [
-      'removes a rule when the files that a later config ignores stay ignored',
+      'keeps a rule of files that a later config with the rule ignores',
       [
-        { ignores: ['!**/*.test.js'] },
         { files: ['**/*.js'], rules: { eqeqeq: 'error' } },
         { ignores: testJs, rules: { eqeqeq: 'off' } },
       ],
       undefined,
+      [
+        { files: ['**/*.js'], rules: { eqeqeq: 'error' } },
+        { files: ['**/*'], excludeFiles: testJs, rules: { eqeqeq: 'off' } },
+      ],
+    ],
+    [
+      'keeps the options of earlier files when a later config with `ignores` sets the severity',
+      [
+        { files: ['**/*.js'], rules: { eqeqeq: ['warn', 'smart'] } },
+        { ignores: testJs, rules: { eqeqeq: 'error' } },
+      ],
       undefined,
+      [
+        { files: ['**/*.js'], rules: { eqeqeq: ['warn', 'smart'] } },
+        { files: ['**/*'], excludeFiles: testJs, rules: { eqeqeq: 'error' } },
+        {
+          files: ['**/*.js'],
+          excludeFiles: testJs,
+          rules: { eqeqeq: ['error', 'smart'] },
+        },
+      ],
+    ],
+    [
+      'uses the options of the last files that contain a file',
+      [
+        { rules: { eqeqeq: ['warn', 'smart'] } },
+        { files: ['**/*.js'], rules: { eqeqeq: ['warn', 'always'] } },
+        { files: ['a.js'], rules: { eqeqeq: 'error' } },
+      ],
+      ['warn', 'smart'],
+      [
+        { files: ['**/*.js'], rules: { eqeqeq: ['warn', 'always'] } },
+        { files: ['./a.js'], rules: { eqeqeq: ['error', 'always'] } },
+      ],
     ],
   ] satisfies [string, ESLint.Config[], unknown, unknown][])(
     'merge %s',
     async (_, configs, rule, overrides) => {
       const result = await main(configs, { ...noDefaults }, { merge: true });
 
-      expect(result.rules?.eqeqeq).toBe(rule);
+      expect(result.rules?.eqeqeq).toEqual(rule);
+      expect(result.ignorePatterns ?? []).not.toContain('**/*.test.js');
       expect(result.overrides).toEqual(overrides);
     }
   );
@@ -740,19 +775,33 @@ describe('main', () => {
       expect(overrides).toEqual([existing]);
     });
 
-    test('keeps the ESLint order of new rules', async () => {
+    test('keeps the ESLint order of new rules and existing globals', async () => {
+      const existing: OxlintConfigOverride = {
+        files: js,
+        env: { browser: false },
+        globals: { foo: 'readonly' },
+        rules: { eqeqeq: 'warn' },
+      };
       const overrides = await migrate(
         [
-          { files: testJs, rules: { 'no-debugger': 'off' } },
-          { files: js, rules: { 'no-debugger': 'error' } },
+          { files: ['src/**'], rules: { 'no-debugger': 'off' } },
+          {
+            files: js,
+            languageOptions: { globals: { foo: 'writable', bar: 'readonly' } },
+            rules: { 'no-debugger': 'error' },
+          },
         ],
-        [{ files: js, rules: { eqeqeq: 'warn' } }]
+        [structuredClone(existing)]
       );
 
       expect(overrides).toEqual([
-        { files: js, rules: { eqeqeq: 'warn' } },
-        { files: testJs, rules: { 'no-debugger': 'off' } },
-        { files: js, rules: { 'no-debugger': 'error' } },
+        existing,
+        { files: ['src/**'], rules: { 'no-debugger': 'off' } },
+        {
+          files: js,
+          globals: { bar: 'readonly' },
+          rules: { 'no-debugger': 'error' },
+        },
       ]);
     });
   });

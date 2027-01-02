@@ -20,8 +20,8 @@ export const createOverrideMerger = (
       override,
       // copies, because migrated values are added to `override`
       rules: new Set(Object.keys(override.rules ?? {}).map(getRuleName)),
-      env: { ...override.env },
-      globals: { ...override.globals },
+      env: new Set(Object.keys(override.env ?? {})),
+      globals: new Set(Object.keys(override.globals ?? {})),
     }));
   const isExistingRule = (override: OxlintConfigOverride, rule: string) =>
     existing.some(
@@ -42,9 +42,21 @@ export const createOverrideMerger = (
     },
 
     add: (migrated: OxlintConfigOverride): void => {
-      const match = existing.find(({ override }) =>
+      const matches = existing.filter(({ override }) =>
         hasSameFiles(override, migrated)
       );
+      for (const key of ['env', 'globals'] as const) {
+        const values = migrated[key];
+        if (!values) continue;
+        for (const name of Object.keys(values)) {
+          if (matches.some((entry) => entry[key].has(name))) {
+            delete values[name];
+          }
+        }
+        if (Object.keys(values).length === 0) delete migrated[key];
+      }
+
+      const match = matches.at(0);
       if (match === undefined) {
         overrides.push(migrated);
         return;
@@ -67,10 +79,7 @@ export const createOverrideMerger = (
         return;
       }
 
-      const { override, env, globals } = match;
-      mergeOverrideProperties(override, migrated);
-      if (override.env) Object.assign(override.env, env);
-      if (override.globals) Object.assign(override.globals, globals);
+      mergeOverrideProperties(match.override, migrated);
     },
   };
 };

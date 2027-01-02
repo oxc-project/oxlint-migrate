@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  coversPatterns,
   hasUnsupportedExtglobPattern,
   intersectFilePatterns,
   rewriteGlobPattern,
@@ -61,4 +62,26 @@ describe('hasUnsupportedExtglobPattern', () => {
       expect(hasUnsupportedExtglobPattern(pattern)).toBe(false);
     }
   );
+});
+
+describe('coversPatterns', () => {
+  test.each([
+    [['**/*.ts'], ['**/*.test.ts'], true],
+    [['**/*.js'], ['./a.js', 'src/**/*.js'], true],
+    [['**/*.{js,ts}'], ['**/*.ts'], true],
+    [['**/*.js', '**/*.ts'], ['**/*.{js,ts}'], true],
+    [['src/**'], ['src/a/*.js'], true],
+    [['**/*'], ['src/**'], true],
+    [['**/*.[jt]s'], ['**/*.[jt]s'], true],
+    [['**/*.test.ts'], ['**/*.ts'], false],
+    [['src/*.js'], ['src/**/*.js'], false],
+    [['src/**/*.js'], ['**/*.js'], false],
+    [['./*.js'], ['src/a.js'], false],
+    [['a?.js'], ['a*.js'], false],
+    [['**/*.js'], ['**/*.js', '**/*.ts'], false],
+    [['**/*.[jt]s'], ['**/*.js'], false],
+    [['a.js'], ['abjs'], false],
+  ])('%j covers %j: %s', (patterns, others, expected) => {
+    expect(coversPatterns(patterns, others)).toBe(expected);
+  });
 });
