@@ -164,18 +164,17 @@ module.exports = defineConfig({
     it('generates a TypeScript config with component settings that passes the type check', () => {
       writePackageJson(tempDir, '{"type":"module"}');
       const filePath = path.join(tempDir, 'oxlint.config.ts');
-      const config: OxlintConfig = {
-        settings: {
-          react: {
-            linkComponents: [
-              'Hyperlink',
-              { name: 'MyLink', linkAttribute: 'to' },
-              { linkAttribute: ['to', 'href'], name: 'Link' },
-            ],
-            formComponents: [{ name: 'Form', formAttribute: 'endpoint' }],
-          },
+      const settings: Record<string, unknown> = {
+        react: {
+          linkComponents: [
+            'Hyperlink',
+            { name: 'MyLink', linkAttribute: 'to' },
+            { linkAttribute: ['to', 'href'], name: 'Link' },
+          ],
+          formComponents: [{ name: 'Form', formAttribute: 'endpoint' }],
         },
       };
+      const config = { settings } as OxlintConfig;
       writeFileSync(filePath, getConfigContent(filePath, config), 'utf8');
 
       const { stdout, status } = spawnSync(
