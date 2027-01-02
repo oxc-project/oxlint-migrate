@@ -134,28 +134,36 @@ const resolvePackageName = (
 };
 
 /**
- * Plugins which were loaded from the folder of a shared config. Oxlint may find no copy
- * or another copy of them. The value is the folder from which Oxlint will load them.
+ * Names of the plugins which `FlatCompat` loaded while `@rushstack/eslint-patch` was
+ * requested. Oxlint may find no copy or another copy of them, so their rules are checked.
+ * The value is the folder from which Oxlint will load them.
+ *
+ * These are names, because wrappers like `fixupConfigRules` replace the plugin objects.
  */
-export const sharedConfigPlugins = new WeakMap<ESLint.Plugin, string>();
+export const pluginsToCheck = new Map<string, string>();
 
 const oxlintRulesCache = new Map<string, Set<string>>();
 
 /**
- * Returns the rules which Oxlint finds when it loads the package from the folder.
+ * Returns the full names of the rules which Oxlint registers for a package in `jsPlugins`.
  *
- * Oxlint uses the default export of `import`. Only a new process can import from
- * another folder, and it keeps side effects of the plugin away from the migration.
+ * Oxlint uses the default export of `import`, and prefers the plugin's `meta.name` to the
+ * name of the package. Only a new process can import from another folder, and it keeps
+ * side effects of the plugin away from the migration.
  */
 const getRulesForOxlint = (packageName: string, dir: string): Set<string> => {
   const key = `${dir}\0${packageName}`;
   let rules = oxlintRulesCache.get(key);
   if (rules === undefined) {
     const marker = 'oxlint-migrate-rules:';
+    // Resolve from `dir`, but run the plugin in the project, like Oxlint.
     const script = `
       import { writeSync } from 'node:fs';
-      const plugin = (await import(${JSON.stringify(packageName)})).default;
-      writeSync(1, '\\n${marker}' + JSON.stringify(Object.keys(plugin.rules)) + '\\n');
+      const url = import.meta.resolve(${JSON.stringify(packageName)});
+      process.chdir(${JSON.stringify(process.cwd())});
+      const { meta, rules } = (await import(url)).default;
+      const result = { name: meta?.name, rules: Object.keys(rules) };
+      writeSync(1, '\\n${marker}' + JSON.stringify(result) + '\\n');
       process.exit();`;
     const { stdout } = spawnSync(
       process.execPath,
@@ -163,16 +171,25 @@ const getRulesForOxlint = (packageName: string, dir: string): Set<string> => {
       { cwd: dir, encoding: 'utf8', timeout: 60_000 }
     );
     const line = stdout?.split('\n').find((line) => line.startsWith(marker));
-    rules = new Set(line ? JSON.parse(line.slice(marker.length)) : []);
+    const found: { name?: string; rules: string[] } = line
+      ? JSON.parse(line.slice(marker.length))
+      : { rules: [] };
+    const prefix = deriveRulePrefix(
+      (found.name ?? packageName).replace(
+        /(^|\/)oxlint-plugin(?=-|$)/,
+        '$1eslint-plugin'
+      )
+    );
+    rules = new Set(found.rules.map((rule) => `${prefix}/${rule}`));
     oxlintRulesCache.set(key, rules);
   }
   return rules;
 };
 
 /**
- * Oxlint can't load a rule which only the plugin of a shared config has.
+ * Returns true if Oxlint would reject the rule, because it can't load it from `jsPlugins`.
  */
-export const isOnlyInSharedConfig = (
+export const isMissingInOxlint = (
   rule: string,
   plugins?: Record<string, ESLint.Plugin> | null
 ): boolean => {
@@ -180,12 +197,11 @@ export const isOnlyInSharedConfig = (
   if (pluginName === undefined || ignorePlugins.has(pluginName)) {
     return false;
   }
-  const plugin = plugins?.[pluginName];
-  const dir = plugin && sharedConfigPlugins.get(plugin);
+  const dir = pluginsToCheck.get(pluginName);
   return (
     dir !== undefined &&
     !getRulesForOxlint(resolvePackageName(pluginName, plugins), dir).has(
-      rule.substring(pluginName.length + 1)
+      resolveJsPluginRuleName(rule, plugins)
     )
   );
 };

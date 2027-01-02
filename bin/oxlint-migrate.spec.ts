@@ -576,6 +576,77 @@ module.exports = {
 
   it.each([
     [
+      'from the project, in the ES module build',
+      {
+        'eslint.config.mjs': esmConfig(`compat.extends('foo')`),
+        'node_modules/eslint-plugin-foo/package.json': JSON.stringify({
+          name: 'eslint-plugin-foo',
+          exports: { import: './index.mjs', require: './index.js' },
+        }),
+        'node_modules/eslint-plugin-foo/index.mjs': `export default { rules: {} };`,
+        [inProject]: plugin('warn'),
+      },
+    ],
+    [
+      'from `resolvePluginsRelativeTo`',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`).replace(
+          'baseDirectory: __dirname',
+          `baseDirectory: __dirname, resolvePluginsRelativeTo: __dirname + '/vendor'`
+        ),
+        'vendor/node_modules/eslint-plugin-foo/index.js': plugin('warn'),
+      },
+    ],
+    [
+      'and were replaced by `fixupConfigRules`',
+      {
+        // does the same as `fixupConfigRules` of `@eslint/compat`
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo').map((config) => ({
+  ...config,
+  plugins: config.plugins && { foo: { ...config.plugins.foo } },
+}))`),
+        [nested]: plugin('warn'),
+      },
+    ],
+    [
+      'and have another name in Oxlint',
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        [nested]: plugin('warn'),
+        [inProject]: `module.exports = { meta: { name: 'foo-new' }, rules: { bar: {} } };`,
+      },
+    ],
+  ] as [string, Record<string, string>][])(
+    'checks the rules of plugins which were loaded %s',
+    (_, files) => {
+      const { config } = migrate({
+        [`${shared}/index.js`]: sharedConfig,
+        ...files,
+      });
+
+      expect(config.jsPlugins).toBeUndefined();
+      expect(config.rules).toEqual({ 'no-debugger': 'error' });
+    }
+  );
+
+  it('runs the plugins in the project when it checks their rules', () => {
+    const { config } = migrate(
+      {
+        'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+        'marker.txt': '',
+        'config/.keep': '',
+        [`${shared}/index.js`]: sharedConfig,
+        [nested]: plugin('warn'),
+        [inProject]: `require('node:fs').readFileSync('marker.txt');\n${plugin('warn')}`,
+      },
+      { args: ['--output-file', 'config/out.json'] }
+    );
+
+    expect(config.jsPlugins).toEqual(['eslint-plugin-foo']);
+  });
+
+  it.each([
+    [
       'eslint.config.cjs',
       `require('eslint-config-foo');\n${cjsConfig(`compat.extends('foo')`)}`,
     ],

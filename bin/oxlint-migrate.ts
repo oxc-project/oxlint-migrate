@@ -219,7 +219,7 @@ program
     const skippedRulesByCategory = reporter.getSkippedRulesByCategory();
     if (jsPlugins && skippedRulesByCategory['js-plugins'].length > 0) {
       reporter.addWarning(
-        'Some rules were skipped, because only a shared config can reach their plugins. ' +
+        'Some rules were skipped, because Oxlint can not load them from your project. ' +
           'To migrate them, install the plugins in your project and run the migration again: ' +
           skippedRulesByCategory['js-plugins'].join(', ')
       );

@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { sharedConfigPlugins } from './jsPlugins.js';
+import { pluginsToCheck } from './jsPlugins.js';
 import type { ESLint } from './types.js';
 
 type PossibleConfigs =
@@ -81,8 +81,7 @@ const fixForAntfuEslintConfig = (config: PossibleConfigs): PossibleConfigs => {
 };
 
 type LoadedPlugin = {
-  original?: ESLint.Plugin;
-  filePath?: string;
+  id: string;
   error?: { messageTemplate?: string } | null;
 };
 
@@ -140,7 +139,8 @@ const findConfigArrayFactoryInStack = (): ConfigArrayFactory | undefined => {
       file.startsWith('file:') ? fileURLToPath(file) : file
     ).ConfigArrayFactory.prototype;
   } catch {
-    // `require` of ES modules can be disabled
+    // `require` of ES modules can be disabled. There is no other way to get it before the
+    // shared config needs its plugins, so they are only looked up in the project then.
     return undefined;
   }
 };
@@ -158,7 +158,11 @@ const loadPluginsNextToConfig = (
 ): (() => void) => {
   const original = factory._loadPlugin;
 
-  factory._loadPlugin = function (name, ctx) {
+  const loadPlugin: typeof original = function (
+    this: ConfigArrayFactory,
+    name,
+    ctx
+  ) {
     const loadFromProject = () => original.call(this, name, ctx);
     if (!ctx.filePath) {
       return loadFromProject();
@@ -173,13 +177,15 @@ const loadPluginsNextToConfig = (
       ...ctx,
       pluginBasePath: dirname(ctx.filePath),
     });
-    if (isMissing(nextToConfig)) {
-      return inProject ?? loadFromProject();
-    }
-    if (nextToConfig.original) {
-      sharedConfigPlugins.set(nextToConfig.original, outputDir);
-    }
-    return nextToConfig;
+    return isMissing(nextToConfig)
+      ? (inProject ?? loadFromProject())
+      : nextToConfig;
+  };
+
+  factory._loadPlugin = function (name, ctx) {
+    const plugin = loadPlugin.call(this, name, ctx);
+    pluginsToCheck.set(plugin.id, outputDir);
+    return plugin;
   };
 
   return () => {
