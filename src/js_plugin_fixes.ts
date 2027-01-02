@@ -1,5 +1,8 @@
+import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { sharedConfigPlugins } from './jsPlugins.js';
 import type { ESLint } from './types.js';
 
 type PossibleConfigs =
@@ -77,11 +80,101 @@ const fixForAntfuEslintConfig = (config: PossibleConfigs): PossibleConfigs => {
   return config;
 };
 
-// Package names ESLint uses for plugins: `eslint-plugin-foo`, `@foo/eslint-plugin(-bar)`
-const eslintPluginPackage = /^(?:@[^/]+\/)?eslint-plugin(?:-|$)/;
+type LoadedPlugin = {
+  original?: ESLint.Plugin;
+  filePath?: string;
+  error?: { messageTemplate?: string } | null;
+};
 
-const isModuleNotFound = (error: unknown): boolean =>
-  (error as { code?: unknown } | undefined)?.code === 'MODULE_NOT_FOUND';
+// The private part of `@eslint/eslintrc` which loads the plugins for `FlatCompat`.
+type ConfigArrayFactory = {
+  _loadPlugin: (
+    name: string,
+    ctx: { filePath: string; pluginBasePath: string }
+  ) => LoadedPlugin;
+};
+
+const isMissing = (plugin: LoadedPlugin): boolean =>
+  plugin.error?.messageTemplate === 'plugin-missing';
+
+// `@eslint/eslintrc` is installed in the project, possibly more than once, and has
+// a CommonJS and an ES module build. Find the one which is loading the config now.
+const findConfigArrayFactory = ():
+  | { factory: ConfigArrayFactory; isESM: boolean }
+  | undefined => {
+  // oxlint-disable-next-line typescript/unbound-method -- only saved to restore it
+  const { prepareStackTrace, stackTraceLimit } = Error;
+  let files: (string | null | undefined)[];
+  try {
+    Error.stackTraceLimit = Infinity;
+    Error.prepareStackTrace = (_, callSites) =>
+      callSites.map((callSite) => callSite.getFileName());
+    files = new Error().stack as unknown as typeof files;
+  } finally {
+    Error.prepareStackTrace = prepareStackTrace;
+    Error.stackTraceLimit = stackTraceLimit;
+  }
+
+  const file = files.find(
+    (file) =>
+      file &&
+      /[\\/]@eslint[\\/]eslintrc[\\/](?:dist[\\/]eslintrc\.cjs|lib[\\/]config-array-factory\.js)$/.test(
+        file
+      )
+  );
+  if (!file) {
+    return undefined;
+  }
+
+  // It is already loaded, so this only reads it from the module cache.
+  const exports = createRequire(import.meta.url)(
+    file.startsWith('file:') ? fileURLToPath(file) : file
+  );
+  const isESM = !file.endsWith('.cjs');
+  return {
+    factory: (isESM ? exports : exports.Legacy).ConfigArrayFactory.prototype,
+    isESM,
+  };
+};
+
+/**
+ * `@rushstack/eslint-patch` makes ESLint look for plugins next to the config which
+ * needs them, before it looks in the project. It only patches the CommonJS build.
+ * The ES module build keeps looking in the project first, and there the config's own
+ * plugins are the fallback, because pnpm does not make them reachable from the project.
+ */
+const loadPluginsNextToConfig = (
+  factory: ConfigArrayFactory,
+  isESM: boolean
+): (() => void) => {
+  const original = factory._loadPlugin;
+
+  factory._loadPlugin = function (name, ctx) {
+    const inProject = original.call(this, name, ctx);
+    if (!ctx.filePath || (isESM && !isMissing(inProject))) {
+      return inProject;
+    }
+
+    const nextToConfig = original.call(this, name, {
+      ...ctx,
+      pluginBasePath: dirname(ctx.filePath),
+    });
+    if (isMissing(nextToConfig)) {
+      return inProject;
+    }
+    if (nextToConfig.original && nextToConfig.filePath !== inProject.filePath) {
+      sharedConfigPlugins.set(
+        nextToConfig.original,
+        inProject.original?.rules ?? {}
+      );
+    }
+    return nextToConfig;
+  };
+
+  return () => {
+    factory._loadPlugin = original;
+  };
+};
 
 /**
  * @link https://github.com/oxc-project/oxlint-migrate/issues/160
@@ -97,65 +190,31 @@ const fixForNextEslintConfig = async (): Promise<() => void> => {
     // `_load` is Node.js's internal module loading function. We access this private API here
     // to intercept and mock the loading of '@rushstack/eslint-patch', preventing side effects
     // during ESLint config processing. This is necessary because there is no public API for this.
-    _load: (
-      request: string,
-      parent?: { filename?: string | null },
-      ...args: unknown[]
-    ) => any;
-    // `require.resolve` ends up here. `@rushstack/eslint-patch` makes ESLint look for plugins
-    // next to the config which needs them, so the mock has to provide that too.
-    _resolveFilename: (request: string, ...args: unknown[]) => string;
+    _load: (request: string, ...args: unknown[]) => any;
   };
   const Module = await import('module');
   const mod = (Module.default || Module) as ModuleType;
   const originalLoad = mod._load;
-  const originalResolveFilename = mod._resolveFilename;
-  const patchedConfigs = new Set<string>();
+  const restoreFactories = new Map<ConfigArrayFactory, () => void>();
 
-  mod._load = function (request, parent, ...args) {
+  mod._load = function (request: string, ...args: unknown[]) {
     if (request && request.includes('@rushstack/eslint-patch')) {
-      if (parent?.filename) {
-        patchedConfigs.add(parent.filename);
+      const found = findConfigArrayFactory();
+      if (found && !restoreFactories.has(found.factory)) {
+        restoreFactories.set(
+          found.factory,
+          loadPluginsNextToConfig(found.factory, found.isESM)
+        );
       }
       // Return a harmless mock to avoid side effects
       return {};
     }
-    return originalLoad.apply(mod, [request, parent, ...args]);
+    return originalLoad.apply(mod, [request, ...args]);
   };
-
-  const resolveFilename: ModuleType['_resolveFilename'] = function (
-    request,
-    ...args
-  ) {
-    try {
-      return originalResolveFilename.apply(mod, [request, ...args]);
-    } catch (error) {
-      if (isModuleNotFound(error) && eslintPluginPackage.test(request)) {
-        for (const config of patchedConfigs) {
-          try {
-            return originalResolveFilename.apply(mod, [
-              request,
-              null,
-              false,
-              { paths: [dirname(config)] },
-            ]);
-          } catch {
-            // try the next config
-          }
-        }
-      }
-      throw error;
-    }
-  };
-  mod._resolveFilename = resolveFilename;
 
   return () => {
     mod._load = originalLoad;
-    patchedConfigs.clear();
-    // `eslint-config-next` wraps this function too, do not remove its wrapper.
-    if (mod._resolveFilename === resolveFilename) {
-      mod._resolveFilename = originalResolveFilename;
-    }
+    restoreFactories.forEach((restore) => restore());
   };
 };
 

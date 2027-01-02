@@ -17,6 +17,7 @@ import {
 import {
   enableJsPluginRule,
   isIgnoredPluginRule,
+  isOnlyInSharedConfig,
   resolveJsPluginRuleName,
 } from './jsPlugins.js';
 import { buildUnsupportedRuleExplanations, isEqualDeep } from './utilities.js';
@@ -316,7 +317,10 @@ export const transformRuleEntry = (
           } else {
             // override: keep the disabled rule and add the jsPlugin
             // so oxlint can resolve the rule name
-            if (!isIgnoredPluginRule(rule)) {
+            if (
+              !isIgnoredPluginRule(rule) &&
+              !isOnlyInSharedConfig(rule, effectivePlugins)
+            ) {
               enableJsPluginRule(
                 targetConfig,
                 resolvedRule,
@@ -331,6 +335,11 @@ export const transformRuleEntry = (
             options?.reporter?.removeSkipped(rule, 'not-implemented');
             options?.reporter?.removeSkipped(rule, 'unsupported');
           }
+          continue;
+        }
+
+        if (isOnlyInSharedConfig(rule, effectivePlugins)) {
+          options?.reporter?.markSkipped(rule, 'js-plugins');
           continue;
         }
 

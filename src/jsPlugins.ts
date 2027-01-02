@@ -107,6 +107,35 @@ export const isIgnoredPluginRule = (ruleId: string): boolean => {
 };
 
 /**
+ * Plugins which were loaded from the folder of a shared config, because the project
+ * has no copy or another copy of them. The value is the rules of the project's copy.
+ */
+export const sharedConfigPlugins = new WeakMap<
+  ESLint.Plugin,
+  NonNullable<ESLint.Plugin['rules']>
+>();
+
+/**
+ * Oxlint loads `jsPlugins` from the project, so it can't load a rule which only
+ * the plugin of a shared config has.
+ */
+export const isOnlyInSharedConfig = (
+  rule: string,
+  plugins?: Record<string, ESLint.Plugin> | null
+): boolean => {
+  const pluginName = extractPluginId(rule);
+  if (pluginName === undefined || ignorePlugins.has(pluginName)) {
+    return false;
+  }
+  const plugin = plugins?.[pluginName];
+  const projectRules = plugin && sharedConfigPlugins.get(plugin);
+  return (
+    projectRules !== undefined &&
+    !Object.hasOwn(projectRules, rule.substring(pluginName.length + 1))
+  );
+};
+
+/**
  * Derives the npm package name for a plugin from its `meta.name` field.
  *
  * If `meta.name` already looks like a full npm package name (contains

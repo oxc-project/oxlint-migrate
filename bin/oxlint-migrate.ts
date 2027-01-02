@@ -189,7 +189,6 @@ program
 
     const resetPreFix = await preFixForJsPlugins();
     const eslintConfigs = await loadESLintConfig(filePath);
-    resetPreFix();
 
     let config;
     if (options.merge && existsSync(oxlintFilePath)) {
@@ -203,6 +202,8 @@ program
       'default' in eslintConfigs
         ? await main(eslintConfigs.default, config, options)
         : await main(eslintConfigs, config, options);
+    // The config can be a promise, which is only awaited in `main`.
+    resetPreFix();
 
     if (existsSync(oxlintFilePath)) {
       renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
@@ -212,10 +213,19 @@ program
 
     const enabledRulesCount = countEnabledRules(oxlintConfig);
 
+    const skippedRulesByCategory = reporter.getSkippedRulesByCategory();
+    if (jsPlugins && skippedRulesByCategory['js-plugins'].length > 0) {
+      reporter.addWarning(
+        'Some rules were skipped, because only a shared config can reach their plugins. ' +
+          'To migrate them, install the plugins in your project and run the migration again: ' +
+          skippedRulesByCategory['js-plugins'].join(', ')
+      );
+    }
+
     const outputMessage = formatMigrationOutput({
       outputFileName: cliOptions.outputFile,
       enabledRulesCount,
-      skippedRulesByCategory: reporter.getSkippedRulesByCategory(),
+      skippedRulesByCategory,
       cliOptions: {
         withNursery: !!cliOptions.withNursery,
         typeAware: !!cliOptions.typeAware,

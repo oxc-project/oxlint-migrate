@@ -297,50 +297,173 @@ describe('--type-aware baseUrl warning', () => {
 });
 
 describe('oxlint-migrate CLI with @rushstack/eslint-patch', () => {
-  // `eslint-config-next@15` loads `@rushstack/eslint-patch`, so its plugins are found
-  // next to it. With pnpm 10 or later, they are not reachable from the project itself.
-  it('resolves plugins which only the shared config can reach', () => {
-    const tempDir = mkdtempSync(path.join(projectRoot, '.tmp-eslint-patch-'));
-    const configDir = path.join(tempDir, 'node_modules', 'eslint-config-foo');
-    const pluginDir = path.join(configDir, 'node_modules', 'eslint-plugin-foo');
+  const patch = `require('@rushstack/eslint-patch/modern-module-resolution');`;
+  const esmConfig = (
+    value: string
+  ) => `import { FlatCompat } from '@eslint/eslintrc';
+const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
+export default ${value};
+`;
+  const cjsConfig = (
+    value: string
+  ) => `const { FlatCompat } = require('@eslint/eslintrc');
+const compat = new FlatCompat({ baseDirectory: __dirname });
+module.exports = ${value};
+`;
+  // a plugin whose `recommended` config sets the severity of `no-debugger`
+  const plugin = (severity: string, rule = 'bar') => `module.exports = {
+  rules: { '${rule}': { create: () => ({}) } },
+  configs: { recommended: { rules: { 'no-debugger': '${severity}' } } },
+};
+`;
+  const shared = 'node_modules/eslint-config-foo';
+  const nested = `${shared}/node_modules/eslint-plugin-foo/index.js`;
+  const inProject = 'node_modules/eslint-plugin-foo/index.js';
 
+  const migrate = (files: Record<string, string>) => {
+    const tempDir = mkdtempSync(path.join(projectRoot, '.tmp-eslint-patch-'));
     try {
-      mkdirSync(pluginDir, { recursive: true });
-      writeFileSync(
-        path.join(configDir, 'index.js'),
-        `require('@rushstack/eslint-patch/modern-module-resolution');
+      for (const [name, content] of Object.entries(files)) {
+        const file = path.join(tempDir, name);
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, content, 'utf8');
+      }
+      const { stdout, stderr } = runMigrateWithStderr([], { cwd: tempDir });
+      const config = JSON.parse(
+        readFileSync(path.join(tempDir, '.oxlintrc.json'), 'utf8')
+      );
+      return { config, output: stdout + stderr };
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  };
+
+  const sharedConfig = `${patch}
 module.exports = {
   plugins: ['foo'],
   rules: { 'foo/bar': 'error', 'no-debugger': 'error' },
 };
-`,
-        'utf8'
-      );
-      writeFileSync(
-        path.join(pluginDir, 'index.js'),
-        `module.exports = { rules: { bar: { create: () => ({}) } } };`,
-        'utf8'
-      );
-      writeFileSync(
-        path.join(tempDir, 'eslint.config.mjs'),
-        `import { FlatCompat } from '@eslint/eslintrc';
-const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
-export default compat.extends('foo');
-`,
-        'utf8'
-      );
+`;
 
-      runMigrateWithStderr(['eslint.config.mjs'], { cwd: tempDir });
-
-      const output = JSON.parse(
-        readFileSync(path.join(tempDir, '.oxlintrc.json'), 'utf8')
-      );
-      expect(output.rules).toMatchObject({
-        'foo/bar': 'error',
-        'no-debugger': 'error',
+  // `eslint-config-next@15` loads `@rushstack/eslint-patch`, so its plugins are found
+  // next to it. With pnpm 10 or later, they are not reachable from the project itself.
+  it.each([
+    ['eslint.config.mjs', esmConfig(`compat.extends('foo')`)],
+    ['eslint.config.cjs', cjsConfig(`compat.extends('foo')`)],
+    [
+      'eslint.config.mjs',
+      esmConfig(
+        `new Promise((resolve) => setImmediate(resolve)).then(() => compat.extends('foo'))`
+      ),
+    ],
+  ])(
+    'loads plugins which only the shared config can reach, but not into jsPlugins (%s)',
+    (name, eslintConfig) => {
+      const { config, output } = migrate({
+        [name]: eslintConfig,
+        [`${shared}/index.js`]: sharedConfig,
+        [nested]: plugin('warn'),
       });
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
+
+      expect(config.rules).toEqual({ 'no-debugger': 'error' });
+      expect(config.jsPlugins).toBeUndefined();
+      expect(output).toContain('install the plugins in your project');
+      expect(output).toContain('foo/bar');
     }
+  );
+
+  it('does not add the plugin to jsPlugins when an override disables its rule', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': `${cjsConfig(`compat.extends('foo')`)}
+module.exports.push({
+  files: ['*.ts'],
+  rules: { 'foo/bar': 'off', 'no-eval': 'error' },
+});
+`,
+      [`${shared}/index.js`]: sharedConfig,
+      [nested]: plugin('warn'),
+    });
+
+    expect(config.overrides).toEqual([
+      { files: ['./*.ts'], rules: { 'no-eval': 'error' } },
+    ]);
+  });
+
+  it('writes only the rules into jsPlugins which the plugin in the project has', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': cjsConfig(`compat.extends('foo')`),
+      [`${shared}/index.js`]: `${patch}
+module.exports = {
+  plugins: ['foo'],
+  rules: { 'foo/bar': 'error', 'foo/new': 'error' },
+};
+`,
+      [nested]: `module.exports = { rules: { bar: {}, new: {} } };`,
+      [inProject]: plugin('warn'),
+    });
+
+    expect(config.jsPlugins).toEqual(['eslint-plugin-foo']);
+    expect(config.rules).toEqual({ 'foo/bar': 'error' });
+  });
+
+  // Same as ESLint: the patch only affects the CommonJS build of `@eslint/eslintrc`.
+  it.each([
+    ['eslint.config.cjs', cjsConfig(`compat.extends('foo')`), 'error'],
+    ['eslint.config.mjs', esmConfig(`compat.extends('foo')`), 'warn'],
+  ])(
+    'prefers the same copy of a plugin as ESLint (%s)',
+    (name, eslintConfig, severity) => {
+      const { config } = migrate({
+        [name]: eslintConfig,
+        [`${shared}/index.js`]: `${patch}
+module.exports = { extends: ['plugin:foo/recommended'] };
+`,
+        [nested]: plugin('error'),
+        [inProject]: plugin('warn'),
+      });
+
+      expect(config.rules).toEqual({ 'no-debugger': severity });
+    }
+  );
+
+  it.each([
+    ['eslint.config.cjs', cjsConfig(`compat.extends('a', 'b')`)],
+    ['eslint.config.mjs', esmConfig(`compat.extends('a', 'b')`)],
+  ])('loads the plugin of the config which needs it (%s)', (name, config) => {
+    const result = migrate({
+      [name]: config,
+      'node_modules/eslint-config-a/index.js': `${patch}
+module.exports = { plugins: ['foo'] };
+`,
+      'node_modules/eslint-config-a/node_modules/eslint-plugin-foo/index.js': `module.exports = {};`,
+      'node_modules/eslint-config-b/index.js': `${patch}
+module.exports = { extends: ['plugin:foo/recommended'] };
+`,
+      'node_modules/eslint-config-b/node_modules/eslint-plugin-foo/index.js':
+        plugin('error'),
+    });
+
+    expect(result.config.rules).toEqual({ 'no-debugger': 'error' });
+  });
+
+  it('does not change how other modules are resolved', () => {
+    const { config } = migrate({
+      'eslint.config.cjs': `${cjsConfig(`compat.extends('foo')`)}
+let found = true;
+try {
+  require.resolve('eslint-plugin-foo');
+} catch {
+  found = false;
+}
+module.exports.push({ rules: { 'no-eval': found ? 'off' : 'error' } });
+`,
+      [`${shared}/index.js`]: sharedConfig,
+      [nested]: plugin('warn'),
+    });
+
+    expect(config.rules).toEqual({
+      'no-debugger': 'error',
+      'no-eval': 'error',
+    });
   });
 });
