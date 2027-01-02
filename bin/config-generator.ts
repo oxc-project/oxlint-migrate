@@ -11,23 +11,27 @@ const MAX_SYMLINKS = 40;
 /**
  * Returns the real path at which the config file ends up. Writing to a
  * dangling symlink creates its target, so those links are followed.
+ *
+ * `..` in a link has to be resolved after the symlinks before it. `path.resolve`
+ * and `realpathSync` remove it too early, `realpathSync.native` does not.
  */
 const getRealPath = (filePath: string): string => {
   let target = path.resolve(filePath);
   try {
     for (let i = 0; i < MAX_SYMLINKS && !existsSync(target); i++) {
-      const directory = realpathSync(path.dirname(target));
-      target = path.resolve(
-        directory,
-        readlinkSync(path.join(directory, path.basename(target)))
-      );
+      const directory = realpathSync.native(path.dirname(target));
+      const link = readlinkSync(path.join(directory, path.basename(target)));
+      target = path.isAbsolute(link) ? link : `${directory}${path.sep}${link}`;
     }
   } catch {
     // Not a symlink, or the directory does not exist.
   }
 
   try {
-    return path.join(realpathSync(path.dirname(target)), path.basename(target));
+    return path.join(
+      realpathSync.native(path.dirname(target)),
+      path.basename(target)
+    );
   } catch {
     return target;
   }
@@ -117,7 +121,8 @@ export default defineConfig(${configLiteral});`;
 const MODULE_EXTENSIONS = ['.js', '.ts'];
 
 // Oxlint loads the first four as modules, which are not generated for these
-// extensions. The others promise a format that is not generated.
+// extensions. YAML and TOML names are rejected on purpose: Oxlint supports neither
+// format and would only accept them because it reads the content as JSON.
 const UNSUPPORTED_EXTENSIONS = [
   '.mjs',
   '.cjs',

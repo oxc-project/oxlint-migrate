@@ -132,6 +132,20 @@ module.exports = defineConfig({
       }
     );
 
+    it('resolves `..` in a dangling symlink after the symlinked directory', () => {
+      writePackageJson(tempDir, '{"type":"module"}');
+      const innerDir = path.join(tempDir, 'commonjs', 'inner');
+      mkdirSync(innerDir, { recursive: true });
+      writePackageJson(path.dirname(innerDir), '{"type":"commonjs"}');
+      symlinkSync(path.join('commonjs', 'inner'), path.join(tempDir, 'point'));
+      const link = path.join(tempDir, 'linked.js');
+      symlinkSync('point/../new.js', link);
+
+      expect(getConfigContent(link, createConfig())).toContain(
+        'module.exports = defineConfig('
+      );
+    });
+
     it('throws when a module config links to a file that is no module', () => {
       const link = path.join(tempDir, 'oxlint.config.js');
       symlinkSync('target.json', link);
