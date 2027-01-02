@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -12,6 +12,15 @@ const FLAT_CONFIG_FILENAMES = [
   'eslint.config.cts',
 ];
 
+const LEGACY_CONFIG_FILENAMES = [
+  '.eslintrc.js',
+  '.eslintrc.cjs',
+  '.eslintrc.yaml',
+  '.eslintrc.yml',
+  '.eslintrc.json',
+  '.eslintrc',
+];
+
 export const getAutodetectedEslintConfigName = (
   cwd: string
 ): string | undefined => {
@@ -21,6 +30,21 @@ export const getAutodetectedEslintConfigName = (
       return filePath;
     }
   }
+};
+
+export const getLegacyConfigHint = (cwd: string): string => {
+  for (const filename of LEGACY_CONFIG_FILENAMES) {
+    try {
+      if (
+        statSync(path.join(cwd, filename), { throwIfNoEntry: false })?.isFile()
+      ) {
+        return `\nConvert ${filename} to an ESLint flat config (e.g. eslint.config.js) before running @oxlint/migrate.`;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return '';
 };
 
 export const loadESLintConfig = async (filePath: string): Promise<any> => {
@@ -37,7 +61,13 @@ export const loadESLintConfig = async (filePath: string): Promise<any> => {
 
   // report when file does not exists
   if (!existsSync(filePath)) {
-    throw new Error(`eslint config file not found: ${filePath}`);
+    const directory = path.dirname(filePath);
+    const hint =
+      FLAT_CONFIG_FILENAMES.includes(path.basename(filePath)) &&
+      !getAutodetectedEslintConfigName(directory)
+        ? getLegacyConfigHint(directory)
+        : '';
+    throw new Error(`eslint config file not found: ${filePath}${hint}`);
   }
 
   // TypeScript files are supported in the following environments:
