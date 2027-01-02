@@ -193,42 +193,13 @@ exports[`nuxt-auth > nuxt-auth 1`] = `
           "no-import-assign": "off",
           "no-new-native-nonconstructor": "off",
           "no-obj-calls": "off",
-          "no-redeclare": [
-            "error",
-            {
-              "builtinGlobals": false,
-            },
-          ],
           "no-setter-return": "off",
           "no-this-before-super": "off",
           "no-unreachable": "off",
           "no-unsafe-negation": "off",
-          "no-unused-expressions": [
-            "error",
-            {
-              "allowShortCircuit": true,
-              "allowTaggedTemplates": true,
-              "allowTernary": true,
-            },
-          ],
           "no-unused-vars": "off",
-          "no-use-before-define": [
-            "error",
-            {
-              "classes": false,
-              "functions": false,
-              "variables": true,
-            },
-          ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -1234,42 +1205,13 @@ exports[`nuxt-auth --js-plugins > nuxt-auth--js-plugins 1`] = `
           "no-import-assign": "off",
           "no-new-native-nonconstructor": "off",
           "no-obj-calls": "off",
-          "no-redeclare": [
-            "error",
-            {
-              "builtinGlobals": false,
-            },
-          ],
           "no-setter-return": "off",
           "no-this-before-super": "off",
           "no-unreachable": "off",
           "no-unsafe-negation": "off",
-          "no-unused-expressions": [
-            "error",
-            {
-              "allowShortCircuit": true,
-              "allowTaggedTemplates": true,
-              "allowTernary": true,
-            },
-          ],
           "no-unused-vars": "off",
-          "no-use-before-define": [
-            "error",
-            {
-              "classes": false,
-              "functions": false,
-              "variables": true,
-            },
-          ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -2690,42 +2632,13 @@ exports[`nuxt-auth --type-aware > nuxt-auth--type-aware 1`] = `
           "no-import-assign": "off",
           "no-new-native-nonconstructor": "off",
           "no-obj-calls": "off",
-          "no-redeclare": [
-            "error",
-            {
-              "builtinGlobals": false,
-            },
-          ],
           "no-setter-return": "off",
           "no-this-before-super": "off",
           "no-unreachable": "off",
           "no-unsafe-negation": "off",
-          "no-unused-expressions": [
-            "error",
-            {
-              "allowShortCircuit": true,
-              "allowTaggedTemplates": true,
-              "allowTernary": true,
-            },
-          ],
           "no-unused-vars": "off",
-          "no-use-before-define": [
-            "error",
-            {
-              "classes": false,
-              "functions": false,
-              "variables": true,
-            },
-          ],
           "no-useless-constructor": "off",
           "no-with": "off",
-          "prefer-const": [
-            "error",
-            {
-              "destructuring": "all",
-              "ignoreReadBeforeAssign": true,
-            },
-          ],
           "typescript/ban-ts-comment": [
             "error",
             {
@@ -4087,6 +4000,23 @@ exports[`nuxt-auth merge > nuxt-auth--merge 1`] = `
           "typescript/prefer-namespace-keyword": "error",
           "typescript/triple-slash-reference": "off",
           "typescript/unified-signatures": "off",
+        },
+      },
+      {
+        "excludeFiles": [
+          "**/*.md",
+        ],
+        "files": [
+          "**/*.vue",
+        ],
+        "rules": {
+          "prefer-const": [
+            "error",
+            {
+              "destructuring": "all",
+              "ignoreReadBeforeAssign": true,
+            },
+          ],
         },
       },
       {

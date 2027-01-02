@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
+  areDisjointPatterns,
   coversPatterns,
+  getSharedPattern,
   hasUnsupportedExtglobPattern,
   intersectFilePatterns,
   rewriteGlobPattern,
@@ -81,7 +83,33 @@ describe('coversPatterns', () => {
     [['**/*.js'], ['**/*.js', '**/*.ts'], false],
     [['**/*.[jt]s'], ['**/*.js'], false],
     [['a.js'], ['abjs'], false],
+    [['foo**bar.js'], ['foo/bar.js'], false],
+    [['foo**'], ['foo/a.js'], false],
   ])('%j covers %j: %s', (patterns, others, expected) => {
     expect(coversPatterns(patterns, others)).toBe(expected);
+  });
+});
+
+describe('getSharedPattern', () => {
+  test.each([
+    ['**/*.js', 'a.js', 'a.js'],
+    ['src/**', '**/*.js', 'src/**/*.js'],
+    ['**/*.test.js', 'src/**/*.js', 'src/**/*.test.js'],
+    ['src/**/*.ts', '**/*.js', undefined],
+    ['a.js', 'b.js', undefined],
+  ])('%s and %s: %s', (first, second, expected) => {
+    expect(getSharedPattern(first, second)).toBe(expected);
+  });
+});
+
+describe('areDisjointPatterns', () => {
+  test.each([
+    ['a.js', 'b.js', true],
+    ['a.js', 'src/**', true],
+    ['./a.js', '**/*.js', false],
+    ['**/*.js', '**/*.ts', false],
+    ['a.js', '[ab].js', false],
+  ])('%s and %s: %s', (first, second, expected) => {
+    expect(areDisjointPatterns(first, second)).toBe(expected);
   });
 });

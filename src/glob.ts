@@ -82,7 +82,7 @@ export function hasUnsupportedExtglobPattern(pattern: string): boolean {
 // ESLint treats patterns without a slash as root-only, whereas Oxlint matches
 // bare file names at any depth. Prefix root-only patterns to preserve ESLint's
 // matching behavior.
-function anchorRootOnlyPattern(pattern: string): string {
+export function anchorRootOnlyPattern(pattern: string): string {
   return pattern.includes('/') ? pattern : `./${pattern}`;
 }
 
@@ -101,19 +101,23 @@ const expandBraces = (pattern: string): string[] => {
     .flatMap((choice) => expandBraces(before + choice + after));
 };
 
-const toRegExp = (pattern: string): RegExp =>
-  new RegExp(
-    `^${pattern.replace(
-      /(?<![^/])\*\*\/|(?<![^/])\*\*$|\*+|\?|[.+^$()|{}]/g,
-      (token) => {
-        if (token === '**/') return '(?:.*/)?';
-        if (token === '?') return '[^/]';
-        if (!token.startsWith('*')) return `\\${token}`;
-        return token === '**' ? '.*' : '[^/]*';
-      }
-    )}$`,
-    's'
+const toRegExp = (pattern: string): RegExp => {
+  // `**` only crosses directories when it is a whole path segment.
+  const source = pattern.replace(
+    /(?<![^/])\*\*\/|(?<![^/])\*\*$|\*+|\?|[.+^$|]/g,
+    (token, offset: number) => {
+      if (token === '?') return '[^/]';
+      if (!token.startsWith('*')) return `\\${token}`;
+      if (token === '**/') return '(?:.*/)?';
+      const isSegment =
+        token === '**' &&
+        offset + 2 === pattern.length &&
+        (offset === 0 || pattern[offset - 1] === '/');
+      return isSegment ? '.*' : '[^/]*';
+    }
   );
+  return new RegExp(`^${source}$`, 's');
+};
 
 // Paths that `pattern` matches. `\0` stands for any character, so only a wildcard can match it.
 const getSamplePaths = (pattern: string): string[] =>
@@ -127,27 +131,72 @@ const getSamplePaths = (pattern: string): string[] =>
     )
   );
 
+const isSimplePattern = (pattern: string) => !/[\\[\]!()]/.test(pattern);
+
+export const isLiteralPath = (pattern: string) =>
+  isSimplePattern(pattern) && !/[*?{}]/.test(pattern);
+
+const normalizePattern = (pattern: string): string[] =>
+  expandBraces(pattern).map((item) => item.replace(/^\.\//, ''));
+
+const coversCache = new Map<string, boolean>();
+const coversPattern = (patterns: string[], other: string): boolean => {
+  const key = JSON.stringify([patterns, other]);
+  let result = coversCache.get(key);
+  if (result === undefined) {
+    const matchers = patterns
+      .filter(isSimplePattern)
+      .flatMap(normalizePattern)
+      .map(toRegExp);
+    result = normalizePattern(other).every((pattern) => {
+      const paths = getSamplePaths(pattern);
+      return matchers.some((matcher) =>
+        paths.every((path) => matcher.test(path))
+      );
+    });
+    coversCache.set(key, result);
+  }
+  return result;
+};
+
 /**
  * Whether `patterns` match every file that `others` match, such as `**\/*.ts` and `**\/*.test.ts`.
  * Compares patterns with other syntax than `*`, `**`, `?` and `{a,b}` as text.
  */
 export function coversPatterns(patterns: string[], others: string[]): boolean {
-  const isSimple = (pattern: string) => !/[\\[\]!()]/.test(pattern);
-  const normalize = (items: string[]) =>
-    items
-      .filter(isSimple)
-      .flatMap(expandBraces)
-      .map((pattern) => pattern.replace(/^\.\//, ''));
-  const matchers = normalize(patterns).map(toRegExp);
   return others.every(
     (other) =>
       patterns.includes(other) ||
-      (isSimple(other) &&
-        normalize([other]).every((pattern) => {
-          const paths = getSamplePaths(pattern);
-          return matchers.some((matcher) =>
-            paths.every((path) => matcher.test(path))
-          );
-        }))
+      (isSimplePattern(other) && coversPattern(patterns, other))
+  );
+}
+
+/** A pattern for files that both patterns match. It can miss some of them, and is `undefined` if none are known. */
+export function getSharedPattern(
+  first: string,
+  second: string
+): string | undefined {
+  if (coversPatterns([first], [second])) return second;
+  if (coversPatterns([second], [first])) return first;
+  for (const [directory, other] of [
+    [first, second],
+    [second, first],
+  ]) {
+    // `src/**\/*.js` and `**\/*.test.js` share `src/**\/*.test.js`.
+    const match = /^(.+?\/)\*\*(?:\/(.+))?$/.exec(directory);
+    if (!match || !other.startsWith('**/')) continue;
+    const shared = getSharedPattern(`**/${match[2] ?? '*'}`, other);
+    if (shared?.startsWith('**/')) return match[1] + shared;
+  }
+  return undefined;
+}
+
+/** Whether the patterns are known to match no common file. */
+export function areDisjointPatterns(first: string, second: string): boolean {
+  return (
+    isSimplePattern(first) &&
+    isSimplePattern(second) &&
+    (isLiteralPath(first) || isLiteralPath(second)) &&
+    getSharedPattern(first, second) === undefined
   );
 }

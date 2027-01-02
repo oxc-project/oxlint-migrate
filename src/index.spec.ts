@@ -715,6 +715,163 @@ describe('main', () => {
     }
   );
 
+  const readonlyFoo = { globals: { foo: 'readonly' } } as const;
+  const writableFoo = { globals: { foo: 'writable' } } as const;
+
+  test.each([
+    [
+      'uses the options of each file when file lists overlap',
+      [
+        { files: ['b.js', 'c.js'], rules: { eqeqeq: ['error', 'smart'] } },
+        { files: ['a.js', 'c.js'], rules: { eqeqeq: ['error', 'always'] } },
+        { files: ['b.js', 'c.js'], rules: { eqeqeq: 'error' } },
+      ],
+      {
+        overrides: [
+          {
+            files: ['./b.js', './c.js'],
+            rules: { eqeqeq: ['error', 'smart'] },
+          },
+          {
+            files: ['./c.js', './a.js'],
+            rules: { eqeqeq: ['error', 'always'] },
+          },
+          {
+            files: ['./b.js', './c.js'],
+            rules: { eqeqeq: ['error', 'smart'] },
+          },
+          { files: ['./c.js'], rules: { eqeqeq: ['error', 'always'] } },
+        ],
+      },
+    ],
+    [
+      'limits globals and rules to the files that local `ignores` leave',
+      [
+        {
+          ignores: ['a.js', '**/*.test.js'],
+          languageOptions: readonlyFoo,
+          rules: { eqeqeq: 'error' },
+        },
+      ],
+      {
+        overrides: [
+          {
+            files: ['**/*'],
+            excludeFiles: ['./a.js', '**/*.test.js'],
+            globals: { foo: 'readonly' },
+            rules: { eqeqeq: 'error' },
+          },
+        ],
+      },
+    ],
+    [
+      'brings back files with a `!` pattern in local `ignores`',
+      [
+        {
+          ignores: ['**/*.test.js', '!**/keep.test.js', 'src/**'],
+          rules: { eqeqeq: 'error' },
+        },
+      ],
+      {
+        overrides: [
+          {
+            files: ['**/*'],
+            excludeFiles: ['**/*.test.js', 'src/**'],
+            rules: { eqeqeq: 'error' },
+          },
+          {
+            files: ['**/keep.test.js'],
+            excludeFiles: ['src/**'],
+            rules: { eqeqeq: 'error' },
+          },
+        ],
+      },
+    ],
+    [
+      'keeps global `ignores`',
+      [{ name: 'ignores', ignores: ['dist/**'] }, { rules: { eqeqeq: 2 } }],
+      { ignorePatterns: ['dist/**'], rules: { eqeqeq: 'error' } },
+    ],
+    [
+      'limits a config to its `basePath`',
+      [
+        { rules: { eqeqeq: 'error' } },
+        { basePath: 'legacy', rules: { eqeqeq: 'off' } },
+        {
+          basePath: './legacy/',
+          files: ['*.js'],
+          ignores: ['a.js'],
+          rules: { eqeqeq: 'warn' },
+        },
+        { basePath: 'legacy', ignores: ['dist/**'] },
+      ],
+      {
+        ignorePatterns: ['legacy/dist/**'],
+        rules: { eqeqeq: 'error' },
+        overrides: [
+          { files: ['legacy/**/*'], rules: { eqeqeq: 'off' } },
+          {
+            files: ['legacy/*.js'],
+            excludeFiles: ['legacy/a.js'],
+            rules: { eqeqeq: 'warn' },
+          },
+        ],
+      },
+    ],
+    [
+      'uses the globals of a later config for all files',
+      [
+        { files: ['**/*.js'], languageOptions: readonlyFoo },
+        { languageOptions: readonlyFoo },
+        { languageOptions: writableFoo },
+      ],
+      { globals: { foo: 'writable' } },
+    ],
+    [
+      'keeps a rule when `**` inside a name does not cross directories',
+      [
+        { files: ['foo/bar.js'], rules: { eqeqeq: 'error' } },
+        { files: ['foo**bar.js'], rules: { eqeqeq: 'off' } },
+      ],
+      {
+        overrides: [
+          { files: ['foo/bar.js'], rules: { eqeqeq: 'error' } },
+          { files: ['./foo**bar.js'], rules: { eqeqeq: 'off' } },
+        ],
+      },
+    ],
+    [
+      'accepts frozen rules',
+      [
+        {
+          files: [['**/*.js', 'src/**', '!**/a.js']],
+          rules: { eqeqeq: Object.freeze([2, 'smart']) as never },
+        },
+        {
+          rules: {
+            'max-params': Object.freeze([2, { maximum: 3 }]) as never,
+          },
+        },
+      ],
+      { rules: { 'max-params': ['error', { max: 3 }] } },
+    ],
+  ] satisfies [string, ESLint.Config[], OxlintConfig][])(
+    'merge %s',
+    async (_, configs, expected) => {
+      const {
+        ignorePatterns = [],
+        globals,
+        rules,
+        overrides,
+      } = await main(configs, { ...noDefaults }, { merge: true });
+
+      expect({ ignorePatterns, globals, rules, overrides }).toEqual({
+        ignorePatterns: [],
+        ...expected,
+      });
+    }
+  );
+
   describe('merge with an existing override for the same files', () => {
     const js = ['**/*.js'];
     const migrate = async (
@@ -773,6 +930,26 @@ describe('main', () => {
       );
 
       expect(overrides).toEqual([existing]);
+    });
+
+    test('keeps the ESLint order of new globals', async () => {
+      const existing: OxlintConfigOverride = {
+        files: js,
+        rules: { eqeqeq: 'warn' },
+      };
+      const overrides = await migrate(
+        [
+          { files: ['src/**/*.js'], languageOptions: readonlyFoo },
+          { files: js, languageOptions: writableFoo },
+        ],
+        [structuredClone(existing)]
+      );
+
+      expect(overrides).toEqual([
+        existing,
+        { files: ['src/**/*.js'], ...readonlyFoo },
+        { files: js, ...writableFoo },
+      ]);
     });
 
     test('keeps the ESLint order of new rules and existing globals', async () => {

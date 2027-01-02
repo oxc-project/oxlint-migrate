@@ -23,11 +23,6 @@ export const createOverrideMerger = (
       env: new Set(Object.keys(override.env ?? {})),
       globals: new Set(Object.keys(override.globals ?? {})),
     }));
-  const isExistingRule = (override: OxlintConfigOverride, rule: string) =>
-    existing.some(
-      (entry) => entry.override === override && entry.rules.has(rule)
-    );
-
   return {
     /** Remove the rules that an existing override sets for the same files. */
     removeExistingRules: (migrated: OxlintConfigOverride): void => {
@@ -62,18 +57,27 @@ export const createOverrideMerger = (
         return;
       }
 
-      // Another migrated override can already set one of the rules. This one comes later in ESLint, so it has to stay after it.
+      // Another migrated override can already set the same rules, environments or globals.
+      // This one comes later in ESLint, so it has to stay after it.
       const rules = Object.keys(migrated.rules ?? {});
       const isSetLater = overrides
         .slice(overrides.indexOf(match.override) + 1)
-        .some((override) =>
-          rules.some(
-            (rule) =>
-              override.rules !== undefined &&
-              Object.hasOwn(override.rules, rule) &&
-              !isExistingRule(override, rule)
-          )
-        );
+        .some((override) => {
+          const before = existing.find((entry) => entry.override === override);
+          const isNew = (key: 'rules' | 'env' | 'globals', name: string) =>
+            Object.hasOwn(override[key] ?? {}, name) &&
+            !before?.[key].has(name);
+          // An environment can also set globals, so treat both as one.
+          return (
+            rules.some((rule) => isNew('rules', rule)) ||
+            ((migrated.env || migrated.globals) &&
+              (['env', 'globals'] as const).some((key) =>
+                Object.keys(override[key] ?? {}).some((name) =>
+                  isNew(key, name)
+                )
+              ))
+          );
+        });
       if (isSetLater) {
         overrides.push(migrated);
         return;
