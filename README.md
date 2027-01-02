@@ -25,7 +25,7 @@ When no config file is provided, the script searches for the default ESLint conf
 | `--with-nursery`            | Include oxlint rules which are currently under development                                                                                                                                                                  |
 | `--js-plugins [bool]`       | \*\* Include ESLint plugins via `jsPlugins` key (enabled by default). Use `--js-plugins=false` to disable.                                                                                                                  |
 | `--details`                 | List rules that could not be migrated to oxlint                                                                                                                                                                             |
-| `--output-file <file>`      | The oxlint configuration file where ESLint v9 rules will be written to, default: `.oxlintrc.json`                                                                                                                           |
+| `--output-file <file>`      | The oxlint configuration file where ESLint v9 rules will be written to, default: `.oxlintrc.json`. Can be used to generate `oxlint.config.ts` file with the correct `defineConfig` import.                                  |
 | `--replace-eslint-comments` | Search in the project files for ESLint comments and replaces them with oxlint. Some ESLint comments are not supported and will be reported.                                                                                 |
 
 \* WARNING: When some `categories` are enabled, this tools will enable more rules with the combination of `plugins`.

@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 
 import { program } from 'commander';
-import { existsSync, renameSync, writeFileSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   getAutodetectedEslintConfigName,
@@ -20,6 +27,7 @@ import {
   formatMigrationOutput,
   displayMigrationResult,
 } from './output-formatter.js';
+import { getConfigContent, isJsonConfigFile } from './config-generator.js';
 
 const cwd = process.cwd();
 
@@ -77,6 +85,41 @@ const warnIfTsconfigHasBaseUrl = (reporter: DefaultReporter): void => {
 };
 
 /**
+ * Writes the config file and keeps an already existing one as `.bak`.
+ * The content is written to a temporary file first, so that a failed write
+ * touches neither the existing config file nor an older backup.
+ */
+const writeConfigFile = (filePath: string, content: string): void => {
+  if (!existsSync(filePath)) {
+    // Nothing to back up. Write directly, so that a dangling symlink is kept
+    // and its target gets created.
+    writeFileSync(filePath, content);
+    return;
+  }
+
+  const backupPath = `${filePath}.bak`;
+  // A new directory can not collide with existing files, and its name does not
+  // depend on the length of the output file name.
+  const temporaryDirectory = mkdtempSync(
+    path.join(path.dirname(filePath), '.oxlint-migrate-')
+  );
+
+  try {
+    const temporaryPath = path.join(temporaryDirectory, 'config');
+    writeFileSync(temporaryPath, content);
+    renameSync(filePath, backupPath);
+    try {
+      renameSync(temporaryPath, filePath);
+    } catch (error) {
+      renameSync(backupPath, filePath);
+      throw error;
+    }
+  } finally {
+    rmSync(temporaryDirectory, { recursive: true, force: true });
+  }
+};
+
+/**
  * Count enabled rules (excluding "off" rules) from both rules and overrides
  */
 const countEnabledRules = (config: OxlintConfig): number => {
@@ -111,7 +154,7 @@ program
   .argument('[eslint-config]', 'The path to the eslint v9 config file')
   .option(
     '--output-file <file>',
-    'The oxlint configuration file where to eslint v9 rules will be written to',
+    'The oxlint configuration file where to eslint v9 rules will be written to. Can be used to generate `oxlint.config.ts` file with the correct `defineConfig` import.',
     '.oxlintrc.json'
   )
   .option(
@@ -177,6 +220,12 @@ program
       return;
     }
 
+    if (options.merge && !isJsonConfigFile(oxlintFilePath)) {
+      program.error(
+        `output file must be a JSON config file when using --merge`
+      );
+    }
+
     if (filePath === undefined) {
       filePath = getAutodetectedEslintConfigName(cwd);
     } else {
@@ -204,11 +253,10 @@ program
         ? await main(eslintConfigs.default, config, options)
         : await main(eslintConfigs, config, options);
 
-    if (existsSync(oxlintFilePath)) {
-      renameSync(oxlintFilePath, `${oxlintFilePath}.bak`);
-    }
-
-    writeFileSync(oxlintFilePath, JSON.stringify(oxlintConfig, null, 2));
+    writeConfigFile(
+      oxlintFilePath,
+      getConfigContent(oxlintFilePath, oxlintConfig)
+    );
 
     const enabledRulesCount = countEnabledRules(oxlintConfig);
 
